@@ -1,0 +1,341 @@
+<?php
+
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DispensingController;
+use App\Http\Controllers\DokterController;
+use App\Http\Controllers\JadwalDokterController;
+use App\Http\Controllers\KunjunganController;
+use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\LogAktivitasController;
+use App\Http\Controllers\ObatController;
+use App\Http\Controllers\PasienController;
+use App\Http\Controllers\PendaftaranOnlineController;
+use App\Http\Controllers\ResepController;
+use App\Http\Controllers\TagihanController;
+use App\Http\Controllers\VerifikasiPendaftaranController;
+use Illuminate\Support\Facades\Route;
+
+// ==================================================
+// HALAMAN UTAMA
+// ==================================================
+
+Route::get('/', function () {
+    return redirect()->route('login');
+});
+
+// ==================================================
+// LOGIN
+// ==================================================
+
+Route::get('/login', [LoginController::class, 'showLogin'])
+    ->name('login');
+
+Route::post('/login', [LoginController::class, 'login'])
+    ->middleware('throttle:5,1');
+
+// ==================================================
+// PENDAFTARAN ONLINE (PUBLIK)
+// ==================================================
+
+Route::get('/pendaftaran-online', [PendaftaranOnlineController::class, 'create'])
+    ->name('pendaftaran-online.create');
+
+Route::get('/pendaftaran-online/jadwal', [PendaftaranOnlineController::class, 'jadwal'])
+    ->name('pendaftaran-online.jadwal');
+
+Route::get('/pendaftaran-online/cek-pasien', [PendaftaranOnlineController::class, 'cekPasien'])
+    ->name('pendaftaran-online.cek-pasien');
+
+Route::post('/pendaftaran-online', [PendaftaranOnlineController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('pendaftaran-online.store');
+
+Route::get('/pendaftaran-online/status', [PendaftaranOnlineController::class, 'status'])
+    ->name('pendaftaran-online.status');
+
+// ==================================================
+// DASHBOARD ADMIN
+// ==================================================
+
+Route::get('/dashboard', [DashboardController::class, 'admin'])
+    ->middleware(['auth', 'role:admin'])
+    ->name('dashboard');
+
+// ==================================================
+// DASHBOARD DOKTER
+// ==================================================
+
+Route::get('/dokter/dashboard', [DashboardController::class, 'dokter'])
+    ->middleware(['auth', 'role:dokter'])
+    ->name('dokter.dashboard');
+
+Route::get('/dokter/antrean', [KunjunganController::class, 'antreanDokter'])
+    ->middleware(['auth', 'role:dokter'])
+    ->name('dokter.antrean');
+
+Route::get('/dokter/kunjungan/{id}', [KunjunganController::class, 'detailKunjunganDokter'])
+    ->middleware(['auth', 'role:dokter'])
+    ->name('dokter.kunjungan.show');
+
+Route::patch('/dokter/kunjungan/{id}/selesai', [KunjunganController::class, 'selesaikanPemeriksaan'])
+    ->middleware(['auth', 'role:dokter'])
+    ->name('dokter.kunjungan.selesai');
+
+Route::get('/dokter/kunjungan/{id}/pemeriksaan', [KunjunganController::class, 'formPemeriksaan'])
+    ->middleware(['auth', 'role:dokter'])
+    ->name('dokter.pemeriksaan.create');
+
+Route::post('/dokter/kunjungan/{id}/pemeriksaan', [KunjunganController::class, 'simpanPemeriksaan'])
+    ->middleware(['auth', 'role:dokter'])
+    ->name('dokter.pemeriksaan.store');
+
+Route::get('/dokter/kunjungan/{id}/resep', [ResepController::class, 'create'])
+    ->middleware(['auth', 'role:dokter'])
+    ->name('dokter.resep.create');
+
+Route::post('/dokter/kunjungan/{id}/resep', [ResepController::class, 'store'])
+    ->middleware(['auth', 'role:dokter'])
+    ->name('dokter.resep.store');
+
+// ==================================================
+// DASHBOARD PETUGAS KLINIK
+// ==================================================
+
+Route::get('/petugas/dashboard', [DashboardController::class, 'petugas'])
+    ->middleware(['auth', 'role:petugas_klinik'])
+    ->name('petugas.dashboard');
+
+// ==================================================
+// ROUTE KHUSUS ADMIN
+// ==================================================
+
+Route::middleware(['auth', 'role:admin'])->group(function () {
+
+    // ------------------------------
+    // DATA PASIEN
+    // ------------------------------
+
+    // Menampilkan daftar pasien
+    Route::get('/pasien', [PasienController::class, 'index'])
+        ->name('pasien.index');
+
+    // Form tambah pasien
+    Route::get('/pasien/tambah', [PasienController::class, 'create'])
+        ->name('pasien.create');
+
+    // Menyimpan data pasien
+    Route::post('/pasien', [PasienController::class, 'store'])
+        ->name('pasien.store');
+
+    // Form edit pasien
+    Route::get('/pasien/{id}/edit', [PasienController::class, 'edit'])
+        ->name('pasien.edit');
+
+    // Memperbarui data pasien
+    Route::put('/pasien/{id}', [PasienController::class, 'update'])
+        ->name('pasien.update');
+
+    // Menghapus data pasien
+    Route::delete('/pasien/{id}', [PasienController::class, 'destroy'])
+        ->name('pasien.destroy');
+
+    // Detail pasien
+    Route::get('/pasien/{id}', [PasienController::class, 'show'])
+        ->name('pasien.show');
+
+    // ------------------------------
+    // DATA DOKTER
+    // ------------------------------
+
+    // Menampilkan daftar dokter
+    Route::get('/dokter', [DokterController::class, 'index'])
+        ->name('dokter.index');
+
+    // Form tambah dokter
+    Route::get('/dokter/tambah', [DokterController::class, 'create'])
+        ->name('dokter.create');
+
+    // Menyimpan data dokter
+    Route::post('/dokter', [DokterController::class, 'store'])
+        ->name('dokter.store');
+
+    // Form edit dokter
+    Route::get('/dokter/{id}/edit', [DokterController::class, 'edit'])
+        ->name('dokter.edit');
+
+    // Memperbarui data dokter
+    Route::put('/dokter/{id}', [DokterController::class, 'update'])
+        ->name('dokter.update');
+
+    // Mengubah status akun dokter
+    Route::patch('/dokter/{id}/status', [DokterController::class, 'updateStatus'])
+        ->name('dokter.status');
+
+    // Detail dokter
+    Route::get('/dokter/{id}', [DokterController::class, 'show'])
+        ->name('dokter.show');
+
+    // Jadwal Dokter
+    Route::get('/jadwal-dokter', [JadwalDokterController::class, 'index'])
+        ->name('jadwal-dokter.index');
+
+    Route::get('/jadwal-dokter/tambah', [JadwalDokterController::class, 'create'])
+        ->name('jadwal-dokter.create');
+
+    Route::post('/jadwal-dokter', [JadwalDokterController::class, 'store'])
+        ->name('jadwal-dokter.store');
+
+    Route::get('/jadwal-dokter/{id}/edit', [JadwalDokterController::class, 'edit'])
+        ->name('jadwal-dokter.edit');
+
+    Route::put('/jadwal-dokter/{id}', [JadwalDokterController::class, 'update'])
+        ->name('jadwal-dokter.update');
+
+    Route::delete('/jadwal-dokter/{id}', [JadwalDokterController::class, 'destroy'])
+        ->name('jadwal-dokter.destroy');
+
+    Route::patch('/jadwal-dokter/{id}/status', [JadwalDokterController::class, 'updateStatus'])
+        ->name('jadwal-dokter.status');
+
+    // Kunjungan Pasien
+    Route::get('/kunjungan', [KunjunganController::class, 'index'])
+        ->name('kunjungan.index');
+
+    Route::get('/kunjungan/tambah', [KunjunganController::class, 'create'])
+        ->name('kunjungan.create');
+
+    Route::post('/kunjungan', [KunjunganController::class, 'store'])
+        ->name('kunjungan.store');
+
+    Route::get('/kunjungan/cari-pasien', [KunjunganController::class, 'cariPasien'])
+        ->name('kunjungan.cari-pasien');
+
+    Route::get('/kunjungan/daftar-dokter', [KunjunganController::class, 'daftarDokter'])
+        ->name('kunjungan.daftar-dokter');
+
+    Route::patch('/kunjungan/{id}/status', [KunjunganController::class, 'updateStatus'])
+        ->name('kunjungan.status');
+
+    Route::get('/kunjungan/{id}/tiket', [KunjunganController::class, 'tiket'])
+        ->name('kunjungan.tiket');
+
+    Route::get('/kunjungan/{id}', [KunjunganController::class, 'show'])
+        ->name('kunjungan.show');
+
+    // ------------------------------
+    // LAPORAN & AUDIT
+    // ------------------------------
+
+    Route::get('/laporan', [LaporanController::class, 'index'])
+        ->name('laporan.index');
+
+    Route::get('/laporan/export', [LaporanController::class, 'export'])
+        ->name('laporan.export');
+
+    Route::get('/laporan/log-aktivitas', [LogAktivitasController::class, 'index'])
+        ->name('laporan.log');
+});
+
+// ==================================================
+// ROUTE ADMIN & PETUGAS KLINIK (FARMASI, TAGIHAN)
+// ==================================================
+
+Route::middleware(['auth', 'role:admin,petugas_klinik'])->group(function () {
+
+    // ------------------------------
+    // DATA OBAT & STOK
+    // ------------------------------
+
+    Route::get('/obat', [ObatController::class, 'index'])
+        ->name('obat.index');
+
+    Route::get('/obat/tambah', [ObatController::class, 'create'])
+        ->name('obat.create');
+
+    Route::post('/obat', [ObatController::class, 'store'])
+        ->name('obat.store');
+
+    Route::get('/obat/{id}/edit', [ObatController::class, 'edit'])
+        ->name('obat.edit');
+
+    Route::put('/obat/{id}', [ObatController::class, 'update'])
+        ->name('obat.update');
+
+    Route::patch('/obat/{id}/status', [ObatController::class, 'updateStatus'])
+        ->name('obat.status');
+
+    Route::post('/obat/{id}/stok', [ObatController::class, 'tambahStok'])
+        ->name('obat.stok');
+
+    Route::delete('/obat/{id}', [ObatController::class, 'destroy'])
+        ->name('obat.destroy');
+
+    Route::get('/obat/{id}', [ObatController::class, 'show'])
+        ->name('obat.show');
+
+    // ------------------------------
+    // VERIFIKASI PENDAFTARAN ONLINE
+    // ------------------------------
+
+    Route::get('/petugas/pendaftaran-online', [VerifikasiPendaftaranController::class, 'index'])
+        ->name('petugas.pendaftaran-online.index');
+
+    Route::get('/petugas/pendaftaran-online/{id}', [VerifikasiPendaftaranController::class, 'show'])
+        ->name('petugas.pendaftaran-online.show');
+
+    Route::patch('/petugas/pendaftaran-online/{id}/terima', [VerifikasiPendaftaranController::class, 'terima'])
+        ->name('petugas.pendaftaran-online.terima');
+
+    Route::patch('/petugas/pendaftaran-online/{id}/tolak', [VerifikasiPendaftaranController::class, 'tolak'])
+        ->name('petugas.pendaftaran-online.tolak');
+
+    Route::post('/petugas/pendaftaran-online/{id}/konversi', [VerifikasiPendaftaranController::class, 'konversi'])
+        ->name('petugas.pendaftaran-online.konversi');
+
+    // ------------------------------
+    // ANTREAN RESEP & DISPENSING
+    // ------------------------------
+
+    Route::get('/farmasi/resep', [DispensingController::class, 'index'])
+        ->name('farmasi.resep.index');
+
+    Route::get('/farmasi/resep/{id}', [DispensingController::class, 'show'])
+        ->name('farmasi.resep.show');
+
+    Route::patch('/farmasi/resep/{id}/siapkan', [DispensingController::class, 'siapkan'])
+        ->name('farmasi.resep.siapkan');
+
+    Route::patch('/farmasi/resep/{id}/serahkan', [DispensingController::class, 'serahkan'])
+        ->name('farmasi.resep.serahkan');
+
+    Route::patch('/farmasi/resep/{id}/batalkan', [DispensingController::class, 'batalkan'])
+        ->name('farmasi.resep.batalkan');
+
+    // ------------------------------
+    // TAGIHAN & PEMBAYARAN
+    // ------------------------------
+
+    Route::get('/tagihan', [TagihanController::class, 'index'])
+        ->name('tagihan.index');
+
+    Route::get('/tagihan/tambah', [TagihanController::class, 'create'])
+        ->name('tagihan.create');
+
+    Route::post('/tagihan', [TagihanController::class, 'store'])
+        ->name('tagihan.store');
+
+    Route::post('/tagihan/{id}/bayar', [TagihanController::class, 'bayar'])
+        ->name('tagihan.bayar');
+
+    Route::get('/tagihan/{id}', [TagihanController::class, 'show'])
+        ->name('tagihan.show');
+});
+
+// ==================================================
+// LOGOUT
+// ==================================================
+
+Route::post('/logout', [LoginController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
