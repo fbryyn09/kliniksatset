@@ -5,15 +5,14 @@ namespace App\Http\Controllers;
 use App\Enums\JenisPerubahanStok;
 use App\Models\LogAktivitas;
 use App\Models\Obat;
-use App\Models\RiwayatStokObat;
+use App\Services\ObatService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class ObatController extends Controller
 {
+    public function __construct(private readonly ObatService $obatService) {}
+
     /**
      * Daftar obat beserta filter stok.
      */
@@ -74,23 +73,7 @@ class ObatController extends Controller
     {
         $validated = $this->validated($request);
 
-        $obat = DB::transaction(function () use ($validated) {
-            $obat = Obat::create($validated);
-
-            if ($obat->stok > 0) {
-                RiwayatStokObat::create([
-                    'obat_id' => $obat->id,
-                    'pengguna_id' => Auth::id(),
-                    'jenis_perubahan' => JenisPerubahanStok::Masuk->value,
-                    'jumlah' => $obat->stok,
-                    'stok_sebelum' => 0,
-                    'stok_sesudah' => $obat->stok,
-                    'keterangan' => 'Stok awal obat',
-                ]);
-            }
-
-            return $obat;
-        });
+        $obat = $this->obatService->buat($validated);
 
         LogAktivitas::catat(
             'obat_dibuat',
@@ -183,7 +166,7 @@ class ObatController extends Controller
         $namaObat = $obat->nama_obat;
         $kodeObat = $obat->kode_obat;
 
-        $obat->delete();
+        $this->obatService->hapus($obat);
 
         LogAktivitas::catat(
             'obat_dihapus',
@@ -209,36 +192,10 @@ class ObatController extends Controller
             'keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $obat = DB::transaction(function () use ($validated, $id) {
-            $obat = Obat::lockForUpdate()->findOrFail($id);
-            $jenis = JenisPerubahanStok::from($validated['jenis_perubahan']);
-            $jumlah = (int) $validated['jumlah'];
-            $stokSebelum = $obat->stok;
-
-            if ($jenis === JenisPerubahanStok::Keluar && $jumlah > $stokSebelum) {
-                throw ValidationException::withMessages([
-                    'jumlah' => 'Jumlah stok keluar melebihi stok yang tersedia ('.$stokSebelum.').',
-                ]);
-            }
-
-            $stokSesudah = $jenis === JenisPerubahanStok::Masuk
-                ? $stokSebelum + $jumlah
-                : $stokSebelum - $jumlah;
-
-            $obat->update(['stok' => $stokSesudah]);
-
-            RiwayatStokObat::create([
-                'obat_id' => $obat->id,
-                'pengguna_id' => Auth::id(),
-                'jenis_perubahan' => $jenis->value,
-                'jumlah' => $jumlah,
-                'stok_sebelum' => $stokSebelum,
-                'stok_sesudah' => $stokSesudah,
-                'keterangan' => $validated['keterangan'] ?? null,
-            ]);
-
-            return $obat;
-        });
+        $obat = $this->obatService->tambahStok(
+            Obat::findOrFail($id),
+            $validated
+        );
 
         LogAktivitas::catat(
             'stok_obat',

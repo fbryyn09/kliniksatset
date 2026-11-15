@@ -1,0 +1,21 @@
+meta {
+  name: Lihat Rekam Medis
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/dokter/kunjungan/:kunjungan_id/rekam-medis
+  body: none
+  auth: inherit
+}
+
+params:path {
+  kunjungan_id: {{kunjungan_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

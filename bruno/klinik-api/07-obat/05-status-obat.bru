@@ -1,0 +1,21 @@
+meta {
+  name: Ubah Status Obat
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{base_url}}/obat/:obat_id/status
+  body: none
+  auth: inherit
+}
+
+params:path {
+  obat_id: {{obat_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

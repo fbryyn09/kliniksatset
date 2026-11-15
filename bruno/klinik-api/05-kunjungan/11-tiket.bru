@@ -1,0 +1,21 @@
+meta {
+  name: Tiket Antrean
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{base_url}}/kunjungan/:kunjungan_id/tiket
+  body: none
+  auth: inherit
+}
+
+params:path {
+  kunjungan_id: {{kunjungan_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

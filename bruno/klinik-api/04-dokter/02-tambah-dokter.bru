@@ -1,0 +1,37 @@
+meta {
+  name: Tambah Dokter
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/dokter
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nama_pengguna": "dr. Contoh Baru",
+    "email": "dokter.baru@klinik.test",
+    "password": "DokterBaru123!",
+    "password_confirmation": "DokterBaru123!",
+    "nomor_str": "STR-0000001",
+    "spesialisasi": "Dokter Umum",
+    "nomor_telepon": "081234567890",
+    "alamat": "Jl. Contoh No. 1"
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("dokter_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

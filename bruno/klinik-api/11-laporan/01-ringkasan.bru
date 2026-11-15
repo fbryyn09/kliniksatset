@@ -1,0 +1,23 @@
+meta {
+  name: Laporan Operasional
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/laporan
+  body: none
+  auth: inherit
+}
+
+params:query {
+  dari: {{tanggal_laporan}}
+  sampai: {{tanggal_laporan}}
+  dokter_id: 
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

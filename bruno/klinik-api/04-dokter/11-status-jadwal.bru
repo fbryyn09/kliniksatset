@@ -1,0 +1,21 @@
+meta {
+  name: Ubah Status Jadwal
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{base_url}}/jadwal-dokter/:jadwal_id/status
+  body: none
+  auth: inherit
+}
+
+params:path {
+  jadwal_id: {{jadwal_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

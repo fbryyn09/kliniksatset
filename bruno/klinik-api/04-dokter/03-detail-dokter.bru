@@ -1,0 +1,21 @@
+meta {
+  name: Detail Dokter
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/dokter/:dokter_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  dokter_id: {{dokter_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

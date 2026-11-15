@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\LogAktivitas;
+use App\Models\LoginAttempt;
+use App\Models\User;
+use App\Services\LoginGuard;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -14,56 +18,84 @@ class LoginController extends Controller
         return view('auth.login');
     }
 
-    public function login(Request $request)
+    public function login(Request $request, LoginGuard $guard): RedirectResponse
     {
         $kredensial = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required'],
         ]);
 
-        $kredensial['status_aktif'] = true;
+        $email = strtolower(trim($kredensial['email']));
+        $pengguna = User::query()->where('email', $email)->first();
 
-        if (Auth::attempt($kredensial)) {
-            $request->session()->regenerate();
+        if (! $pengguna) {
+            LoginAttempt::catat($email, false, 'email_tidak_terdaftar');
 
             LogAktivitas::catat(
-                'login',
-                'Pengguna '.$request->user()->nama_pengguna.' berhasil masuk ke sistem.'
+                'login_gagal',
+                'Percobaan login gagal untuk email '.$email.' (email tidak terdaftar).',
+                'gagal'
             );
 
-            $peran = $request->user()->peran->nama_peran;
-
-            if ($peran === 'admin') {
-                return redirect()->intended('/dashboard');
-            }
-
-            if ($peran === 'dokter') {
-                return redirect('/dokter/dashboard');
-            }
-
-            if ($peran === 'petugas_klinik') {
-                return redirect('/petugas/dashboard');
-            }
-
-            Auth::logout();
-
-            return redirect('/login')->withErrors([
-                'email' => 'Role pengguna tidak dikenali.',
-            ]);
+            return back()->withErrors([
+                'email' => 'Email atau password yang kamu masukkan salah.',
+            ])->onlyInput('email');
         }
 
-        LogAktivitas::catat(
-            'login_gagal',
-            'Percobaan login gagal untuk email '.$kredensial['email'].'.',
-            'gagal'
-        );
+        if ($pesan = $guard->periksa($pengguna)) {
+            return back()->withErrors([
+                'email' => $pesan,
+            ])->onlyInput('email');
+        }
 
-        return back()->withErrors([
-            'email' => 'Email atau password yang kamu masukkan salah.',
-        ])->onlyInput('email');
+        if (! $pengguna->status_aktif) {
+            LoginAttempt::catat($email, false, 'akun_nonaktif', $pengguna->id);
+
+            LogAktivitas::catat(
+                'login_gagal',
+                'Percobaan login untuk akun nonaktif '.$email.'.',
+                'gagal'
+            );
+
+            return back()->withErrors([
+                'email' => 'Akun Anda telah dinonaktifkan. Silakan hubungi administrator.',
+            ])->onlyInput('email');
+        }
+
+        if (! Auth::validate([
+            'email' => $pengguna->email,
+            'password' => $kredensial['password'],
+        ])) {
+            $guard->catatGagal($pengguna);
+
+            return back()->withErrors([
+                'email' => $guard->pesanGagal($pengguna),
+            ])->onlyInput('email');
+        }
+
+        $guard->catatBerhasil($pengguna);
+
+        if ($pengguna->hasTwoFactorEnabled()) {
+            $request->session()->regenerate();
+
+            $request->session()->put([
+                'two_factor.pending_id' => $pengguna->id,
+                'two_factor.attempts' => 0,
+            ]);
+
+            LogAktivitas::catat(
+                'login_menunggu_2fa',
+                'Kredensial pengguna '.$pengguna->email.' valid, menunggu verifikasi 2FA.',
+                'berhasil'
+            );
+
+            return redirect()->route('two-factor.challenge');
+        }
+
+        return $this->masukkan($request, $pengguna);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): RedirectResponse
     {
         LogAktivitas::catat(
             'logout',
@@ -77,5 +109,41 @@ class LoginController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/login');
+    }
+
+    /**
+     * Menyelesaikan proses login setelah seluruh faktor terpenuhi.
+     */
+    public function masukkan(Request $request, User $pengguna): RedirectResponse
+    {
+        Auth::login($pengguna);
+
+        $request->session()->regenerate();
+        $request->session()->forget(['two_factor.pending_id', 'two_factor.attempts']);
+        $request->session()->put('security.last_activity', now()->timestamp);
+
+        LogAktivitas::catat(
+            'login',
+            'Pengguna '.$pengguna->nama_pengguna.' berhasil masuk ke sistem.'
+        );
+
+        return redirect()->intended($this->tujuanSetelahLogin($pengguna));
+    }
+
+    public function tujuanSetelahLogin(User $pengguna): string
+    {
+        if ($pengguna->isAdmin()) {
+            return '/dashboard';
+        }
+
+        if ($pengguna->isDokter()) {
+            return '/dokter/dashboard';
+        }
+
+        if ($pengguna->isPetugasKlinik()) {
+            return '/petugas/dashboard';
+        }
+
+        return '/login';
     }
 }

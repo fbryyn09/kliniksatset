@@ -1,0 +1,41 @@
+docs {
+  # Klinik API v1 - Bruno Collection
+
+  Koleksi ini mencakup seluruh endpoint `/api/v1` aplikasi klinik:
+  autentikasi token Sanctum, 2FA TOTP, dashboard, pasien, dokter,
+  jadwal, kunjungan, rekam medis, resep, farmasi, obat, tagihan,
+  pendaftaran online, laporan, pengguna, dan log aktivitas.
+
+  ## Cara pakai
+
+  1. Jalankan server: `php artisan serve`
+  2. Buka Bruno, pilih **Open Collection**, arahkan ke folder `bruno/klinik-api`.
+  3. Pilih environment **Local** (salin dari `Local.example.bru` bila belum ada).
+  4. Jalankan request **Login** lebih dulu. Token Bearer disimpan otomatis
+     ke variabel `token`.
+  5. Request lain memakai autentikasi Bearer dari level koleksi.
+
+  ## Catatan
+
+  - Token berlaku 7 hari. Bila muncul 401, jalankan Login lagi.
+  - Endpoint publik (login, pendaftaran online, health check) memakai
+    `auth: none`.
+  - Beberapa request menyimpan id hasil respons ke variabel environment,
+    misalnya `pasien_id`, `dokter_id`, `kunjungan_id`, `resep_id`,
+    `obat_id`, `tagihan_id`, `pendaftaran_id`, dan `pengguna_id`.
+  - Akun yang mengaktifkan 2FA harus mengirim `kode_2fa` saat login.
+  - Tanggal kunjungan harus hari ini atau setelahnya, dan dokter harus
+    memiliki jadwal aktif pada hari tersebut.
+}
+
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}

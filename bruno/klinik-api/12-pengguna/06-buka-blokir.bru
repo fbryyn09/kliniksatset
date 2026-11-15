@@ -1,0 +1,21 @@
+meta {
+  name: Buka Blokir Akun
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/pengguna/:pengguna_id/buka-blokir
+  body: none
+  auth: inherit
+}
+
+params:path {
+  pengguna_id: {{pengguna_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

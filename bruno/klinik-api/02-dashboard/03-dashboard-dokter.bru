@@ -1,0 +1,17 @@
+meta {
+  name: Dashboard Dokter
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/dokter/dashboard
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

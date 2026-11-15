@@ -1,0 +1,21 @@
+meta {
+  name: Serahkan Obat
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/farmasi/:resep_id/serahkan
+  body: none
+  auth: inherit
+}
+
+params:path {
+  resep_id: {{resep_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

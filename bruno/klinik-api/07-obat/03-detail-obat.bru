@@ -1,0 +1,21 @@
+meta {
+  name: Detail Obat
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/obat/:obat_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  obat_id: {{obat_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

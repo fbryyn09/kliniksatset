@@ -1,0 +1,39 @@
+meta {
+  name: Tambah Obat
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/obat
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "kode_obat": "OBT-API-001",
+    "nama_obat": "Paracetamol 500 mg",
+    "kategori": "Analgesik",
+    "satuan": "Tablet",
+    "stok": 100,
+    "stok_minimum": 10,
+    "harga_beli": 1000,
+    "harga_jual": 2000,
+    "tanggal_kedaluwarsa": "2027-12-31",
+    "status_aktif": true
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("obat_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

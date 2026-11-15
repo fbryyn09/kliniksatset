@@ -2,29 +2,44 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Contracts\Auth\Guard;
-use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 class PeriksaPeran
 {
     public function handle(Request $request, Closure $next, ...$peran): Response
     {
-        // Mengambil layanan autentikasi
-        $auth = app(Guard::class);
+        $memintaJson = $request->is('api/*') || $request->expectsJson();
+
+        // Mengambil pengguna dari guard yang sedang aktif (session web atau token Sanctum)
+        $pengguna = $request->user();
 
         // Memastikan pengguna sudah login
-        if (!$auth->check()) {
+        if (! $pengguna) {
+            if ($memintaJson) {
+                return ApiResponse::gagal(
+                    'Anda belum terautentikasi. Silakan login terlebih dahulu.',
+                    [],
+                    401
+                );
+            }
+
             return redirect()->route('login');
         }
 
-        // Mengambil data pengguna yang sedang login
-        $pengguna = $auth->user();
-
         // Memeriksa apakah akun masih aktif
-        if (!$pengguna->status_aktif) {
+        if (! $pengguna->status_aktif) {
+            if ($memintaJson) {
+                return ApiResponse::gagal(
+                    'Akun Anda telah dinonaktifkan. Silakan hubungi administrator.',
+                    [],
+                    403
+                );
+            }
+
             Auth::logout();
 
             $request->session()->invalidate();
@@ -35,11 +50,16 @@ class PeriksaPeran
             ]);
         }
 
-        // Mengambil nama role pengguna
-        $peranPengguna = $pengguna->peran->nama_peran;
-
         // Memeriksa apakah role pengguna diizinkan
-        if (!in_array($peranPengguna, $peran, true)) {
+        if (! $pengguna->hasRole(...$peran)) {
+            if ($memintaJson) {
+                return ApiResponse::gagal(
+                    'Anda tidak memiliki hak akses ke sumber daya ini.',
+                    [],
+                    403
+                );
+            }
+
             abort(403, 'Anda tidak memiliki hak akses ke halaman ini.');
         }
 

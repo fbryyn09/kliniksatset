@@ -1,0 +1,21 @@
+meta {
+  name: Daftar Dokter Tersedia
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/kunjungan/daftar-dokter
+  body: none
+  auth: inherit
+}
+
+params:query {
+  tanggal_kunjungan: {{tanggal_kunjungan}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

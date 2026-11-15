@@ -2,14 +2,18 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Peran;
+use Illuminate\Database\Seeder;
 
 class PeranSeeder extends Seeder
 {
     public function run(): void
     {
         $daftarPeran = [
+            [
+                'nama_peran' => 'super_admin',
+                'keterangan' => 'Akses penuh termasuk manajemen akun, keamanan, dan audit.',
+            ],
             [
                 'nama_peran' => 'admin',
                 'keterangan' => 'Mengelola pengguna, pasien, dokter, pendaftaran, dan laporan.',

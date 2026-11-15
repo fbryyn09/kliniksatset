@@ -1,0 +1,21 @@
+meta {
+  name: Cabut Token
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{base_url}}/auth/tokens/:token_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  token_id: {{token_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

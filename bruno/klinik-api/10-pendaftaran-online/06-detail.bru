@@ -1,0 +1,21 @@
+meta {
+  name: Detail Pendaftaran Online
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/pendaftaran-online/:pendaftaran_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  pendaftaran_id: {{pendaftaran_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

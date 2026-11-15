@@ -1,0 +1,25 @@
+meta {
+  name: Riwayat Stok Obat
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/obat/:obat_id/riwayat-stok
+  body: none
+  auth: inherit
+}
+
+params:path {
+  obat_id: {{obat_id}}
+}
+
+params:query {
+  per_page: 20
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

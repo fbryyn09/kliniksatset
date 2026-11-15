@@ -1,0 +1,35 @@
+meta {
+  name: Tambah Jadwal Dokter
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/jadwal-dokter
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "dokter_id": {{dokter_id}},
+    "hari": "senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "12:00",
+    "kuota_pasien": 20,
+    "status_aktif": true
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("jadwal_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

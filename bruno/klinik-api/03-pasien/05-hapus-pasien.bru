@@ -1,0 +1,21 @@
+meta {
+  name: Hapus Pasien
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{base_url}}/pasien/:pasien_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  pasien_id: {{pasien_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

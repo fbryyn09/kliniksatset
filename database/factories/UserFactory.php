@@ -56,6 +56,11 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function superAdmin(): static
+    {
+        return $this->peran('super_admin');
+    }
+
     public function admin(): static
     {
         return $this->peran('admin');
@@ -75,6 +80,31 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status_aktif' => false,
+        ]);
+    }
+
+    public function terkunci(int $menit = 5): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'gagal_login' => 0,
+            'jumlah_lockout' => 1,
+            'terkunci_sampai' => now()->addMinutes($menit),
+        ]);
+    }
+
+    public function diblokir(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'diblokir_pada' => now(),
+        ]);
+    }
+
+    public function duaFaktor(string $secret = 'JBSWY3DPEHPK3PXP'): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'two_factor_secret' => $secret,
+            'two_factor_confirmed_at' => now(),
+            'two_factor_recovery_codes' => [],
         ]);
     }
 }

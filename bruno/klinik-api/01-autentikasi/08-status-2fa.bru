@@ -1,0 +1,17 @@
+meta {
+  name: Status 2FA
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{base_url}}/auth/2fa
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

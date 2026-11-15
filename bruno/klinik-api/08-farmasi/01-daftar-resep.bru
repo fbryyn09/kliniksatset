@@ -1,0 +1,23 @@
+meta {
+  name: Daftar Resep Farmasi
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/farmasi
+  body: none
+  auth: inherit
+}
+
+params:query {
+  q: 
+  status: 
+  per_page: 10
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

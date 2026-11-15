@@ -1,0 +1,26 @@
+meta {
+  name: Daftar Log Aktivitas
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/log-aktivitas
+  body: none
+  auth: inherit
+}
+
+params:query {
+  q: 
+  aktivitas: 
+  status: 
+  dari: 
+  sampai: 
+  per_page: 20
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

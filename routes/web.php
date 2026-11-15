@@ -1,16 +1,19 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispensingController;
 use App\Http\Controllers\DokterController;
 use App\Http\Controllers\JadwalDokterController;
+use App\Http\Controllers\KeamananController;
 use App\Http\Controllers\KunjunganController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogAktivitasController;
 use App\Http\Controllers\ObatController;
 use App\Http\Controllers\PasienController;
 use App\Http\Controllers\PendaftaranOnlineController;
+use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\ResepController;
 use App\Http\Controllers\TagihanController;
 use App\Http\Controllers\VerifikasiPendaftaranController;
@@ -32,7 +35,18 @@ Route::get('/login', [LoginController::class, 'showLogin'])
     ->name('login');
 
 Route::post('/login', [LoginController::class, 'login'])
-    ->middleware('throttle:5,1');
+    ->middleware('throttle:login');
+
+// ==================================================
+// AUTENTIKASI DUA FAKTOR
+// ==================================================
+
+Route::get('/dua-faktor', [TwoFactorChallengeController::class, 'create'])
+    ->name('two-factor.challenge');
+
+Route::post('/dua-faktor', [TwoFactorChallengeController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('two-factor.verify');
 
 // ==================================================
 // PENDAFTARAN ONLINE (PUBLIK)
@@ -55,12 +69,66 @@ Route::get('/pendaftaran-online/status', [PendaftaranOnlineController::class, 's
     ->name('pendaftaran-online.status');
 
 // ==================================================
+// KEAMANAN AKUN (SEMUA PERAN)
+// ==================================================
+
+Route::middleware('auth')->group(function () {
+    Route::get('/keamanan', [KeamananController::class, 'index'])
+        ->name('keamanan.index');
+
+    Route::get('/keamanan/password', [KeamananController::class, 'formPassword'])
+        ->name('keamanan.password');
+
+    Route::put('/keamanan/password', [KeamananController::class, 'perbaruiPassword'])
+        ->name('keamanan.password.update');
+
+    Route::post('/keamanan/dua-faktor', [KeamananController::class, 'mulaiDuaFaktor'])
+        ->name('keamanan.dua-faktor.mulai');
+
+    Route::get('/keamanan/dua-faktor/konfirmasi', [KeamananController::class, 'formKonfirmasiDuaFaktor'])
+        ->name('keamanan.dua-faktor.konfirmasi');
+
+    Route::post('/keamanan/dua-faktor/konfirmasi', [KeamananController::class, 'simpanDuaFaktor'])
+        ->name('keamanan.dua-faktor.simpan');
+
+    Route::delete('/keamanan/dua-faktor', [KeamananController::class, 'nonaktifkanDuaFaktor'])
+        ->name('keamanan.dua-faktor.nonaktifkan');
+
+    Route::post('/sesi/aktivitas', [KeamananController::class, 'aktivitas'])
+        ->name('sesi.aktivitas');
+});
+
+// ==================================================
 // DASHBOARD ADMIN
 // ==================================================
 
 Route::get('/dashboard', [DashboardController::class, 'admin'])
-    ->middleware(['auth', 'role:admin'])
+    ->middleware(['auth', 'role:admin,super_admin'])
     ->name('dashboard');
+
+// ==================================================
+// MANAJEMEN PENGGUNA (ADMIN & SUPER ADMIN)
+// ==================================================
+
+Route::middleware(['auth', 'role:admin,super_admin'])
+    ->prefix('pengguna')
+    ->name('pengguna.')
+    ->group(function () {
+        Route::get('/', [PenggunaController::class, 'index'])
+            ->name('index');
+
+        Route::patch('/{pengguna}/buka-blokir', [PenggunaController::class, 'bukaBlokir'])
+            ->name('buka-blokir');
+
+        Route::patch('/{pengguna}/status', [PenggunaController::class, 'updateStatus'])
+            ->name('status');
+
+        Route::post('/{pengguna}/reset-password', [PenggunaController::class, 'resetPassword'])
+            ->name('reset-password');
+
+        Route::post('/{pengguna}/reset-2fa', [PenggunaController::class, 'resetDuaFaktor'])
+            ->name('reset-2fa');
+    });
 
 // ==================================================
 // DASHBOARD DOKTER
@@ -110,7 +178,7 @@ Route::get('/petugas/dashboard', [DashboardController::class, 'petugas'])
 // ROUTE KHUSUS ADMIN
 // ==================================================
 
-Route::middleware(['auth', 'role:admin'])->group(function () {
+Route::middleware(['auth', 'role:admin,super_admin'])->group(function () {
 
     // ------------------------------
     // DATA PASIEN
@@ -241,7 +309,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 // ROUTE ADMIN & PETUGAS KLINIK (FARMASI, TAGIHAN)
 // ==================================================
 
-Route::middleware(['auth', 'role:admin,petugas_klinik'])->group(function () {
+Route::middleware(['auth', 'role:admin,super_admin,petugas_klinik'])->group(function () {
 
     // ------------------------------
     // DATA OBAT & STOK

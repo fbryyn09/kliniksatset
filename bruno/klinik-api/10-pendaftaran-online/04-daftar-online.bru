@@ -1,0 +1,38 @@
+meta {
+  name: Kirim Pendaftaran Online (Publik)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/pendaftaran-online
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "nik": "3201010101010003",
+    "nama_pasien": "Pendaftar Online",
+    "tanggal_lahir": "1993-03-03",
+    "jenis_kelamin": "P",
+    "nomor_telepon": "081234567893",
+    "alamat": "Jl. Contoh No. 4",
+    "dokter_id": {{dokter_id}},
+    "tanggal_kunjungan": "{{tanggal_kunjungan}}",
+    "keluhan_awal": "Batuk dan pilek."
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("pendaftaran_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

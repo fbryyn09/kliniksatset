@@ -1,0 +1,21 @@
+meta {
+  name: Detail Resep Farmasi
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/farmasi/:resep_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  resep_id: {{resep_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

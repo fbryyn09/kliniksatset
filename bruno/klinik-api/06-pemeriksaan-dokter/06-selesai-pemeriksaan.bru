@@ -1,0 +1,21 @@
+meta {
+  name: Selesaikan Pemeriksaan
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/dokter/kunjungan/:kunjungan_id/selesai
+  body: none
+  auth: inherit
+}
+
+params:path {
+  kunjungan_id: {{kunjungan_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Perbarui Pengguna
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{base_url}}/pengguna/:pengguna_id
+  body: json
+  auth: inherit
+}
+
+params:path {
+  pengguna_id: {{pengguna_id}}
+}
+
+body:json {
+  {
+    "nama_pengguna": "Petugas Baru Diperbarui",
+    "email": "petugas.baru@klinik.test",
+    "peran": "petugas_klinik"
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

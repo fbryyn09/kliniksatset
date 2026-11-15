@@ -1,0 +1,43 @@
+meta {
+  name: Buat Resep
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/dokter/kunjungan/:kunjungan_id/resep
+  body: json
+  auth: inherit
+}
+
+params:path {
+  kunjungan_id: {{kunjungan_id}}
+}
+
+body:json {
+  {
+    "catatan_resep": "Diminum setelah makan.",
+    "items": [
+      {
+        "obat_id": {{obat_id}},
+        "jumlah": 10,
+        "dosis": "3x1",
+        "aturan_pakai": "Sesudah makan",
+        "catatan": "Habiskan"
+      }
+    ]
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("resep_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

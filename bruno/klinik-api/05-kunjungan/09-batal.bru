@@ -1,0 +1,27 @@
+meta {
+  name: Batalkan Kunjungan
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url}}/kunjungan/:kunjungan_id/batal
+  body: json
+  auth: inherit
+}
+
+params:path {
+  kunjungan_id: {{kunjungan_id}}
+}
+
+body:json {
+  {
+    "alasan_batal": "Pasien membatalkan pendaftaran."
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

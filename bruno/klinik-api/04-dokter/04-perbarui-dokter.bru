@@ -1,0 +1,32 @@
+meta {
+  name: Perbarui Dokter
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{base_url}}/dokter/:dokter_id
+  body: json
+  auth: inherit
+}
+
+params:path {
+  dokter_id: {{dokter_id}}
+}
+
+body:json {
+  {
+    "nama_pengguna": "dr. Contoh Diperbarui",
+    "email": "dokter.baru@klinik.test",
+    "nomor_str": "STR-0000001",
+    "spesialisasi": "Dokter Anak",
+    "nomor_telepon": "081234567891",
+    "alamat": "Jl. Contoh No. 2"
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

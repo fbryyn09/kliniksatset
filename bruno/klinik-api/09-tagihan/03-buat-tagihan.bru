@@ -1,0 +1,33 @@
+meta {
+  name: Buat Tagihan
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/tagihan
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "kunjungan_id": {{kunjungan_id}},
+    "biaya_pemeriksaan": 50000,
+    "biaya_tindakan": 10000,
+    "biaya_lainnya": 0
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("tagihan_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

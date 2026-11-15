@@ -7,6 +7,7 @@ use App\Models\Peran;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
 
 class DokterController extends Controller
 {
@@ -95,7 +96,16 @@ class DokterController extends Controller
         $validated = $request->validate([
             'nama_pengguna' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:pengguna,email',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => [
+                'required',
+                'string',
+                'confirmed',
+                Password::min((int) config('security.password.min_length', 12))
+                    ->letters()
+                    ->mixedCase()
+                    ->numbers()
+                    ->symbols(),
+            ],
             'nomor_str' => 'nullable|string|max:255|unique:dokter,nomor_str',
             'spesialisasi' => 'nullable|string|max:255',
             'nomor_telepon' => 'nullable|string|max:20',

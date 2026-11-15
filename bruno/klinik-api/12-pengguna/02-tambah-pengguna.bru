@@ -1,0 +1,35 @@
+meta {
+  name: Tambah Pengguna
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/pengguna
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nama_pengguna": "Petugas Baru",
+    "email": "petugas.baru@klinik.test",
+    "peran": "petugas_klinik",
+    "password": "PetugasBaru123!",
+    "password_confirmation": "PetugasBaru123!",
+    "status_aktif": true
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("pengguna_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

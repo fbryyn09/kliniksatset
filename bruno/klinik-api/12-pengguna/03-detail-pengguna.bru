@@ -1,0 +1,21 @@
+meta {
+  name: Detail Pengguna
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/pengguna/:pengguna_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  pengguna_id: {{pengguna_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

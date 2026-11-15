@@ -1,0 +1,23 @@
+meta {
+  name: Ekspor Laporan CSV
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/laporan/export
+  body: none
+  auth: inherit
+}
+
+params:query {
+  dari: {{tanggal_laporan}}
+  sampai: {{tanggal_laporan}}
+  jenis: kunjungan
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

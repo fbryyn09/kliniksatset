@@ -1,0 +1,21 @@
+meta {
+  name: Cari Pasien (NIK)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/kunjungan/cari-pasien
+  body: none
+  auth: inherit
+}
+
+params:query {
+  nik: 3201010101010001
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

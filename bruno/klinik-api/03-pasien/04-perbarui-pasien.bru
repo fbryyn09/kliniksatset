@@ -1,0 +1,33 @@
+meta {
+  name: Perbarui Pasien
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{base_url}}/pasien/:pasien_id
+  body: json
+  auth: inherit
+}
+
+params:path {
+  pasien_id: {{pasien_id}}
+}
+
+body:json {
+  {
+    "nik": "3201010101010001",
+    "nama_pasien": "Pasien Baru Diperbarui",
+    "tanggal_lahir": "1990-01-01",
+    "jenis_kelamin": "L",
+    "nomor_telepon": "081234567891",
+    "alamat": "Jl. Contoh No. 2",
+    "pekerjaan": "Karyawan"
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

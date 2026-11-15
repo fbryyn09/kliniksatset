@@ -1,0 +1,32 @@
+meta {
+  name: Perbarui Jadwal Dokter
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{base_url}}/jadwal-dokter/:jadwal_id
+  body: json
+  auth: inherit
+}
+
+params:path {
+  jadwal_id: {{jadwal_id}}
+}
+
+body:json {
+  {
+    "dokter_id": {{dokter_id}},
+    "hari": "senin",
+    "jam_mulai": "09:00",
+    "jam_selesai": "13:00",
+    "kuota_pasien": 15,
+    "status_aktif": true
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Panggil Pasien
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/kunjungan/:kunjungan_id/panggil
+  body: none
+  auth: inherit
+}
+
+params:path {
+  kunjungan_id: {{kunjungan_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

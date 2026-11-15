@@ -1,0 +1,29 @@
+meta {
+  name: Catat Pembayaran
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/tagihan/:tagihan_id/bayar
+  body: json
+  auth: inherit
+}
+
+params:path {
+  tagihan_id: {{tagihan_id}}
+}
+
+body:json {
+  {
+    "jumlah_bayar": 60000,
+    "metode_pembayaran": "tunai",
+    "keterangan": "Pembayaran lunas"
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

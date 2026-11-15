@@ -1,0 +1,22 @@
+meta {
+  name: Status Pendaftaran (Publik)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/pendaftaran-online/status
+  body: none
+  auth: none
+}
+
+params:query {
+  nik: 3201010101010001
+  tanggal_lahir: 1990-01-01
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -54,10 +54,13 @@
                         <label class="form-label">Password</label>
                         <input type="password" name="password"
                             class="form-control @error('password') is-invalid @enderror"
-                            placeholder="Minimal 8 karakter" required>
+                            placeholder="Minimal {{ (int) config('security.password.min_length', 12) }} karakter" required>
                         @error('password')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div class="form-text">
+                            Wajib memuat huruf besar, huruf kecil, angka, dan simbol.
+                        </div>
                     </div>
 
                     <div class="col-md-6">

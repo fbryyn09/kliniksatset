@@ -1,0 +1,21 @@
+meta {
+  name: Detail Resep Dokter
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{base_url}}/dokter/resep/:resep_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  resep_id: {{resep_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Cek Pasien Lama (Publik)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/pendaftaran-online/cek-pasien
+  body: none
+  auth: none
+}
+
+params:query {
+  nik: 3201010101010001
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

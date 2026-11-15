@@ -1,0 +1,36 @@
+meta {
+  name: Tambah Pasien
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/pasien
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nik": "3201010101010001",
+    "nama_pasien": "Pasien Baru",
+    "tanggal_lahir": "1990-01-01",
+    "jenis_kelamin": "L",
+    "nomor_telepon": "081234567890",
+    "alamat": "Jl. Contoh No. 1",
+    "pekerjaan": "Karyawan"
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("pasien_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

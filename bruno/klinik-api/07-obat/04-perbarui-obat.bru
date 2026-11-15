@@ -1,0 +1,35 @@
+meta {
+  name: Perbarui Obat
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{base_url}}/obat/:obat_id
+  body: json
+  auth: inherit
+}
+
+params:path {
+  obat_id: {{obat_id}}
+}
+
+body:json {
+  {
+    "kode_obat": "OBT-API-001",
+    "nama_obat": "Paracetamol 500 mg",
+    "kategori": "Analgesik",
+    "satuan": "Tablet",
+    "stok_minimum": 15,
+    "harga_beli": 1100,
+    "harga_jual": 2200,
+    "tanggal_kedaluwarsa": "2027-12-31",
+    "status_aktif": true
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Detail Jadwal Dokter
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{base_url}}/jadwal-dokter/:jadwal_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  jadwal_id: {{jadwal_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

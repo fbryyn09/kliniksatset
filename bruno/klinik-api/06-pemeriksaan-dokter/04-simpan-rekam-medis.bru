@@ -1,0 +1,34 @@
+meta {
+  name: Simpan Rekam Medis
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/dokter/kunjungan/:kunjungan_id/rekam-medis
+  body: json
+  auth: inherit
+}
+
+params:path {
+  kunjungan_id: {{kunjungan_id}}
+}
+
+body:json {
+  {
+    "keluhan": "Demam sejak dua hari.",
+    "hasil_pemeriksaan": "Suhu 38 derajat, faring hiperemis.",
+    "berat_badan": 60,
+    "tinggi_badan": 170,
+    "suhu_tubuh": 38,
+    "tekanan_darah": "120/80",
+    "diagnosis": "ISPA",
+    "catatan_dokter": "Istirahat cukup dan banyak minum."
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

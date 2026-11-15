@@ -1,0 +1,39 @@
+meta {
+  name: Daftarkan Kunjungan
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/kunjungan
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nik": "3201010101010002",
+    "nama_pasien": "Pasien Kunjungan",
+    "tanggal_lahir": "1992-02-02",
+    "jenis_kelamin": "P",
+    "nomor_telepon": "081234567892",
+    "alamat": "Jl. Contoh No. 3",
+    "pekerjaan": "Wiraswasta",
+    "dokter_id": {{dokter_id}},
+    "tanggal_kunjungan": "{{tanggal_kunjungan}}",
+    "keluhan_awal": "Demam sejak kemarin."
+  }
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.id) {
+    bru.setEnvVar("kunjungan_id", data.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

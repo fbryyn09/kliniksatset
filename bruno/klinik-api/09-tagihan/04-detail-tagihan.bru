@@ -1,0 +1,21 @@
+meta {
+  name: Detail Tagihan
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/tagihan/:tagihan_id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  tagihan_id: {{tagihan_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

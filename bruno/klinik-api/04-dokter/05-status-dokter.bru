@@ -1,0 +1,21 @@
+meta {
+  name: Ubah Status Dokter
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{base_url}}/dokter/:dokter_id/status
+  body: none
+  auth: inherit
+}
+
+params:path {
+  dokter_id: {{dokter_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

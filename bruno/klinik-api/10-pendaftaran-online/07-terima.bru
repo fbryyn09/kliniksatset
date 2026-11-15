@@ -1,0 +1,21 @@
+meta {
+  name: Terima Pendaftaran
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/pendaftaran-online/:pendaftaran_id/terima
+  body: none
+  auth: inherit
+}
+
+params:path {
+  pendaftaran_id: {{pendaftaran_id}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

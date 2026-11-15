@@ -31,11 +31,12 @@ class LogAktivitas extends Model
     public static function catat(
         string $aktivitas,
         ?string $deskripsi = null,
-        string $status = 'berhasil'
+        string $status = 'berhasil',
+        ?User $pengguna = null
     ): void {
         try {
             static::create([
-                'pengguna_id' => Auth::id(),
+                'pengguna_id' => $pengguna?->getKey() ?? Auth::id(),
                 'aktivitas' => $aktivitas,
                 'deskripsi' => $deskripsi,
                 'alamat_ip' => request()->ip(),

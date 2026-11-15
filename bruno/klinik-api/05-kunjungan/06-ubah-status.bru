@@ -1,0 +1,28 @@
+meta {
+  name: Ubah Status Kunjungan
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{base_url}}/kunjungan/:kunjungan_id/status
+  body: json
+  auth: inherit
+}
+
+params:path {
+  kunjungan_id: {{kunjungan_id}}
+}
+
+body:json {
+  {
+    "status": "dipanggil",
+    "alasan_batal": null
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

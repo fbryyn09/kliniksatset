@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>@yield('title', 'Sistem Informasi Klinik')</title>
 
@@ -49,6 +50,10 @@
                 'laporan.log' => ['Log Aktivitas', 'Jejak audit tindakan pengguna'],
                 'petugas.pendaftaran-online.index' => ['Verifikasi Pendaftaran', 'Antrean pendaftaran online'],
                 'petugas.pendaftaran-online.show' => ['Detail Pendaftaran', 'Verifikasi data pendaftaran online'],
+                'pengguna.index' => ['Manajemen Pengguna', 'Kelola akun, blokir, password, dan 2FA'],
+                'keamanan.index' => ['Keamanan Akun', 'Kelola password dan autentikasi dua faktor'],
+                'keamanan.password' => ['Ganti Password', 'Perbarui kata sandi akun Anda'],
+                'keamanan.dua-faktor.konfirmasi' => ['Aktivasi 2FA', 'Pindai QR code dengan aplikasi authenticator'],
             ];
 
             $halaman = $petaHalaman[$namaRoute] ?? ['Sistem Informasi Klinik', 'Manajemen pelayanan pasien'];
@@ -83,7 +88,7 @@
                     <nav class="nav flex-column">
 
                         {{-- ================= MENU ADMIN ================= --}}
-                        @if ($peran === 'admin')
+                        @if (in_array($peran, ['admin', 'super_admin'], true))
                             <div class="sidebar-section-label">Ringkasan</div>
 
                             <a href="{{ route('dashboard') }}"
@@ -158,6 +163,18 @@
                                 <span>Log Aktivitas</span>
                             </a>
 
+                            <a href="{{ route('pengguna.index') }}"
+                                class="sidebar-link {{ request()->routeIs('pengguna.*') ? 'active' : '' }}">
+                                <i class="bi bi-person-gear"></i>
+                                <span>Manajemen Pengguna</span>
+                            </a>
+
+                            <a href="{{ route('keamanan.index') }}"
+                                class="sidebar-link {{ request()->routeIs('keamanan.*') ? 'active' : '' }}">
+                                <i class="bi bi-shield-check"></i>
+                                <span>Keamanan Akun</span>
+                            </a>
+
                             {{-- ================= MENU DOKTER ================= --}}
                         @elseif ($peran === 'dokter')
                             <div class="sidebar-section-label">Ringkasan</div>
@@ -174,6 +191,14 @@
                                 class="sidebar-link {{ request()->routeIs('dokter.antrean', 'dokter.kunjungan.*', 'dokter.pemeriksaan.*', 'dokter.resep.*') ? 'active' : '' }}">
                                 <i class="bi bi-people"></i>
                                 <span>Antrean Pasien</span>
+                            </a>
+
+                            <div class="sidebar-section-label">Keamanan</div>
+
+                            <a href="{{ route('keamanan.index') }}"
+                                class="sidebar-link {{ request()->routeIs('keamanan.*') ? 'active' : '' }}">
+                                <i class="bi bi-shield-check"></i>
+                                <span>Keamanan Akun</span>
                             </a>
 
                             {{-- ================= MENU PETUGAS ================= --}}
@@ -210,6 +235,14 @@
                                 class="sidebar-link {{ request()->routeIs('tagihan.*') ? 'active' : '' }}">
                                 <i class="bi bi-receipt"></i>
                                 <span>Tagihan & Pembayaran</span>
+                            </a>
+
+                            <div class="sidebar-section-label">Keamanan</div>
+
+                            <a href="{{ route('keamanan.index') }}"
+                                class="sidebar-link {{ request()->routeIs('keamanan.*') ? 'active' : '' }}">
+                                <i class="bi bi-shield-check"></i>
+                                <span>Keamanan Akun</span>
                             </a>
                         @endif
 
@@ -296,13 +329,25 @@
                                     </a>
                                 </li>
 
-                                @if ($peran === 'admin')
+                                @if (in_array($peran, ['admin', 'super_admin'], true))
                                     <li>
                                         <a class="dropdown-item" href="{{ route('laporan.log') }}">
                                             <i class="bi bi-shield-lock me-2"></i> Log Aktivitas
                                         </a>
                                     </li>
+
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route('pengguna.index') }}">
+                                            <i class="bi bi-person-gear me-2"></i> Manajemen Pengguna
+                                        </a>
+                                    </li>
                                 @endif
+
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('keamanan.index') }}">
+                                        <i class="bi bi-shield-check me-2"></i> Keamanan Akun
+                                    </a>
+                                </li>
 
                                 <li>
                                     <hr class="dropdown-divider">
@@ -329,8 +374,60 @@
             </div>
 
         </div>
+
+        {{-- ================= MODAL IDLE LOGOUT ================= --}}
+        <div class="modal fade" id="idleLogoutModal" tabindex="-1" aria-labelledby="idleLogoutLabel"
+            aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="idleLogoutLabel">
+                            <i class="bi bi-clock-history me-2 text-warning"></i>
+                            Sesi hampir berakhir
+                        </h5>
+                    </div>
+
+                    <div class="modal-body">
+                        <p class="mb-2">
+                            Tidak ada aktivitas terdeteksi. Anda akan keluar otomatis dalam
+                            <strong id="idleCountdown">{{ (int) config('security.idle_warning', 60) }}</strong>
+                            detik.
+                        </p>
+
+                        <p class="text-muted small mb-0">
+                            Klik <strong>Tetap Masuk</strong> untuk melanjutkan sesi.
+                        </p>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" id="idleStay">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Tetap Masuk
+                        </button>
+
+                        <form action="{{ route('logout') }}" method="POST" id="idleLogoutForm">
+                            @csrf
+
+                            <button type="submit" class="btn btn-outline-danger">
+                                <i class="bi bi-box-arrow-right me-1"></i> Logout Sekarang
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
     @else
         @yield('content')
+    @endauth
+
+    @auth
+        <script>
+            window.KLINIK_SECURITY = {
+                idleTimeout: {{ (int) config('security.idle_timeout', 300) }},
+                idleWarning: {{ (int) config('security.idle_warning', 60) }},
+                heartbeatUrl: @json(route('sesi.aktivitas')),
+                loginUrl: @json(route('login')),
+            };
+        </script>
     @endauth
 
     <script>

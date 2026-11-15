@@ -1,0 +1,23 @@
+meta {
+  name: Daftar Jadwal Dokter
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/jadwal-dokter
+  body: none
+  auth: inherit
+}
+
+params:query {
+  dokter_id: {{dokter_id}}
+  hari: 
+  status: 
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

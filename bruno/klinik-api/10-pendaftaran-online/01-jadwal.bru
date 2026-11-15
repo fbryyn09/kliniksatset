@@ -1,0 +1,21 @@
+meta {
+  name: Jadwal Dokter Tersedia (Publik)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/pendaftaran-online/jadwal
+  body: none
+  auth: none
+}
+
+params:query {
+  tanggal_kunjungan: {{tanggal_kunjungan}}
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: Konversi ke Kunjungan
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url}}/pendaftaran-online/:pendaftaran_id/konversi
+  body: none
+  auth: inherit
+}
+
+params:path {
+  pendaftaran_id: {{pendaftaran_id}}
+}
+
+script:post-response {
+  const data = res.body && res.body.data;
+  if (res.status === 201 && data && data.kunjungan && data.kunjungan.id) {
+    bru.setEnvVar("kunjungan_id", data.kunjungan.id, { persist: true });
+  }
+}
+
+tests {
+  test("Status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

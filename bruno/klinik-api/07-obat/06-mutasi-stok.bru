@@ -1,0 +1,29 @@
+meta {
+  name: Mutasi Stok
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/obat/:obat_id/stok
+  body: json
+  auth: inherit
+}
+
+params:path {
+  obat_id: {{obat_id}}
+}
+
+body:json {
+  {
+    "jenis_perubahan": "masuk",
+    "jumlah": 10,
+    "keterangan": "Pembelian dari supplier"
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
