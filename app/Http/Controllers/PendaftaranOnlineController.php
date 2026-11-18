@@ -10,6 +10,7 @@ use App\Models\Kunjungan;
 use App\Models\LogAktivitas;
 use App\Models\Pasien;
 use App\Models\PendaftaranOnline;
+use App\Models\PersetujuanKetentuan;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -106,7 +107,7 @@ class PendaftaranOnlineController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $aturan = [
             'nik' => ['required', 'digits:16'],
             'nama_pasien' => ['required', 'string', 'max:255'],
             'tanggal_lahir' => ['required', 'date', 'before_or_equal:today'],
@@ -116,6 +117,16 @@ class PendaftaranOnlineController extends Controller
             'dokter_id' => ['required', 'integer', 'exists:dokter,id'],
             'tanggal_kunjungan' => ['required', 'date', 'after_or_equal:today'],
             'keluhan_awal' => ['nullable', 'string', 'max:1000'],
+        ];
+
+        if (config('ketentuan.wajib.pendaftaran')) {
+            $aturan['setuju_ketentuan'] = ['accepted'];
+            $aturan['versi_ketentuan'] = ['required', 'string', 'in:'.config('ketentuan.versi')];
+        }
+
+        $validated = $request->validate($aturan, [
+            'setuju_ketentuan.accepted' => 'Anda harus menyetujui Syarat & Ketentuan pendaftaran.',
+            'versi_ketentuan.in' => 'Versi Syarat & Ketentuan tidak berlaku. Muat ulang halaman dan coba lagi.',
         ]);
 
         $tanggal = Carbon::parse($validated['tanggal_kunjungan']);
@@ -124,8 +135,8 @@ class PendaftaranOnlineController extends Controller
         $lock = Cache::lock('klinik_kunjungan_'.$tanggal->format('Ymd'), 15);
 
         try {
-            $lock->block(10, function () use ($validated, $tanggal, $hari) {
-                DB::transaction(function () use ($validated, $tanggal, $hari) {
+            $lock->block(10, function () use ($validated, $tanggal, $hari, $request) {
+                DB::transaction(function () use ($validated, $tanggal, $hari, $request) {
                     $jadwal = JadwalDokter::where('dokter_id', $validated['dokter_id'])
                         ->where('hari', $hari)
                         ->where('status_aktif', true)
@@ -178,6 +189,16 @@ class PendaftaranOnlineController extends Controller
                         'status_pendaftaran' => StatusPendaftaranOnline::MenungguVerifikasi->value,
                         'pasien_id' => $pasien?->id,
                     ]);
+
+                    if (config('ketentuan.wajib.pendaftaran')) {
+                        PersetujuanKetentuan::catat(
+                            'pendaftaran_online',
+                            (string) config('ketentuan.versi'),
+                            $request,
+                            null,
+                            $pendaftaran->id
+                        );
+                    }
 
                     LogAktivitas::catat(
                         'pendaftaran_online_dibuat',

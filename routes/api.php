@@ -74,6 +74,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::put('password', [AuthController::class, 'gantiPassword'])->name('password');
 
+            Route::post('ketentuan/terima', [AuthController::class, 'terimaKetentuan'])
+                ->name('ketentuan.terima');
+
             Route::get('2fa', [AuthController::class, 'statusDuaFaktor'])->name('2fa.status');
             Route::post('2fa/mulai', [AuthController::class, 'mulaiDuaFaktor'])->name('2fa.mulai');
             Route::post('2fa/konfirmasi', [AuthController::class, 'konfirmasiDuaFaktor'])

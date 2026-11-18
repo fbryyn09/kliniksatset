@@ -8,6 +8,7 @@ use App\Models\JadwalDokter;
 use App\Models\Kunjungan;
 use App\Models\Pasien;
 use App\Models\PendaftaranOnline;
+use App\Models\PersetujuanKetentuan;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -42,16 +43,17 @@ class PendaftaranOnlineService
      * Menyimpan permohonan pendaftaran online.
      *
      * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>|null  $buktiKetentuan
      */
-    public function simpan(array $data): PendaftaranOnline
+    public function simpan(array $data, ?array $buktiKetentuan = null): PendaftaranOnline
     {
         $tanggal = Carbon::parse($data['tanggal_kunjungan']);
         $hari = $this->kunjunganService->namaHari($tanggal);
         $lock = Cache::lock('klinik_kunjungan_'.$tanggal->format('Ymd'), 15);
 
         try {
-            return $lock->block(10, function () use ($data, $tanggal, $hari) {
-                return DB::transaction(function () use ($data, $tanggal, $hari) {
+            return $lock->block(10, function () use ($data, $tanggal, $hari, $buktiKetentuan) {
+                return DB::transaction(function () use ($data, $tanggal, $hari, $buktiKetentuan) {
                     $jadwal = JadwalDokter::where('dokter_id', $data['dokter_id'])
                         ->where('hari', $hari)
                         ->where('status_aktif', true)
@@ -91,7 +93,7 @@ class PendaftaranOnlineService
 
                     $pasien = Pasien::where('nik', $data['nik'])->first();
 
-                    return PendaftaranOnline::create([
+                    $pendaftaran = PendaftaranOnline::create([
                         'nik' => $data['nik'],
                         'nama_pasien' => $data['nama_pasien'],
                         'tanggal_lahir' => $data['tanggal_lahir'],
@@ -103,7 +105,22 @@ class PendaftaranOnlineService
                         'keluhan_awal' => $data['keluhan_awal'] ?? null,
                         'status_pendaftaran' => StatusPendaftaranOnline::MenungguVerifikasi->value,
                         'pasien_id' => $pasien?->id,
-                    ])->load(['dokter.pengguna', 'pasien']);
+                    ]);
+
+                    if (is_array($buktiKetentuan) && config('ketentuan.wajib.pendaftaran')) {
+                        PersetujuanKetentuan::create([
+                            'jenis' => 'pendaftaran_online',
+                            'versi' => (string) ($buktiKetentuan['versi'] ?? config('ketentuan.versi')),
+                            'pendaftaran_id' => $pendaftaran->id,
+                            'alamat_ip' => $buktiKetentuan['alamat_ip'] ?? null,
+                            'user_agent' => isset($buktiKetentuan['user_agent'])
+                                ? substr((string) $buktiKetentuan['user_agent'], 0, 512)
+                                : null,
+                            'diterima_pada' => now(),
+                        ]);
+                    }
+
+                    return $pendaftaran->load(['dokter.pengguna', 'pasien']);
                 });
             });
         } catch (LockTimeoutException) {

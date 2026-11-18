@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\LogAktivitas;
 use App\Models\LoginAttempt;
+use App\Models\PersetujuanKetentuan;
 use App\Models\User;
 use App\Services\LoginGuard;
 use Illuminate\Http\RedirectResponse;
@@ -20,9 +21,19 @@ class LoginController extends Controller
 
     public function login(Request $request, LoginGuard $guard): RedirectResponse
     {
-        $kredensial = $request->validate([
+        $aturan = [
             'email' => ['required', 'email'],
             'password' => ['required'],
+        ];
+
+        if (config('ketentuan.wajib.login_web')) {
+            $aturan['setuju_ketentuan'] = ['accepted'];
+            $aturan['versi_ketentuan'] = ['required', 'string', 'in:'.config('ketentuan.versi')];
+        }
+
+        $kredensial = $request->validate($aturan, [
+            'setuju_ketentuan.accepted' => 'Anda harus menyetujui Syarat & Ketentuan untuk masuk.',
+            'versi_ketentuan.in' => 'Versi Syarat & Ketentuan tidak berlaku. Muat ulang halaman dan coba lagi.',
         ]);
 
         $email = strtolower(trim($kredensial['email']));
@@ -75,6 +86,14 @@ class LoginController extends Controller
 
         $guard->catatBerhasil($pengguna);
 
+        if (config('ketentuan.wajib.login_web')) {
+            $request->session()->put('ketentuan.pending', [
+                'versi' => config('ketentuan.versi'),
+                'alamat_ip' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 512),
+            ]);
+        }
+
         if ($pengguna->hasTwoFactorEnabled()) {
             $request->session()->regenerate();
 
@@ -82,6 +101,14 @@ class LoginController extends Controller
                 'two_factor.pending_id' => $pengguna->id,
                 'two_factor.attempts' => 0,
             ]);
+
+            if (config('ketentuan.wajib.login_web')) {
+                $request->session()->put('ketentuan.pending', [
+                    'versi' => config('ketentuan.versi'),
+                    'alamat_ip' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 512),
+                ]);
+            }
 
             LogAktivitas::catat(
                 'login_menunggu_2fa',
@@ -116,11 +143,15 @@ class LoginController extends Controller
      */
     public function masukkan(Request $request, User $pengguna): RedirectResponse
     {
+        $persetujuan = $request->session()->pull('ketentuan.pending');
+
         Auth::login($pengguna);
 
         $request->session()->regenerate();
         $request->session()->forget(['two_factor.pending_id', 'two_factor.attempts']);
         $request->session()->put('security.last_activity', now()->timestamp);
+
+        $this->catatPersetujuanLoginWeb($persetujuan, $pengguna);
 
         LogAktivitas::catat(
             'login',
@@ -128,6 +159,36 @@ class LoginController extends Controller
         );
 
         return redirect()->intended($this->tujuanSetelahLogin($pengguna));
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $persetujuan
+     */
+    private function catatPersetujuanLoginWeb(?array $persetujuan, User $pengguna): void
+    {
+        if (! config('ketentuan.wajib.login_web') || ! is_array($persetujuan)) {
+            return;
+        }
+
+        PersetujuanKetentuan::create([
+            'jenis' => 'login_web',
+            'versi' => (string) ($persetujuan['versi'] ?? config('ketentuan.versi')),
+            'pengguna_id' => $pengguna->id,
+            'alamat_ip' => $persetujuan['alamat_ip'] ?? null,
+            'user_agent' => isset($persetujuan['user_agent'])
+                ? substr((string) $persetujuan['user_agent'], 0, 512)
+                : null,
+            'diterima_pada' => now(),
+        ]);
+
+        LogAktivitas::catat(
+            'ketentuan_diterima',
+            'Pengguna '.$pengguna->email.' menyetujui ketentuan v'
+                .(string) ($persetujuan['versi'] ?? config('ketentuan.versi'))
+                .' saat login web.',
+            'berhasil',
+            $pengguna
+        );
     }
 
     public function tujuanSetelahLogin(User $pengguna): string

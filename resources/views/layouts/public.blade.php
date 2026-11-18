@@ -78,8 +78,13 @@
 
     <footer class="public-footer">
         <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
-            <span>&copy; {{ date('Y') }} Klinik Umum. Pelayanan cepat, mudah, dan terpercaya.</span>
-            <span class="text-muted">Pendaftaran online diverifikasi oleh petugas klinik by <strong>Febrian Fahrezi.</strong></span>
+            <div>
+                <span>&copy; {{ date('Y') }} Klinik Umum. Pelayanan cepat, mudah, dan terpercaya.</span>
+                <span class="text-muted d-block d-md-inline ms-md-1">Pendaftaran online diverifikasi oleh petugas klinik by <strong>Febrian Fahrezi.</strong></span>
+            </div>
+            <div>
+                <a href="{{ route('ketentuan.show') }}" class="text-decoration-none">Syarat &amp; Ketentuan</a>
+            </div>
         </div>
     </footer>
 

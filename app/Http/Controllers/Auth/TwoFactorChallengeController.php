@@ -84,7 +84,7 @@ class TwoFactorChallengeController extends Controller
         $pengguna = User::query()->find($id);
 
         if (! $pengguna || ! $pengguna->hasTwoFactorEnabled()) {
-            $request->session()->forget(['two_factor.pending_id', 'two_factor.attempts']);
+            $request->session()->forget(['two_factor.pending_id', 'two_factor.attempts', 'ketentuan.pending']);
 
             return null;
         }
@@ -106,7 +106,7 @@ class TwoFactorChallengeController extends Controller
         );
 
         if ($percobaan >= $maksimal) {
-            $request->session()->forget(['two_factor.pending_id', 'two_factor.attempts']);
+            $request->session()->forget(['two_factor.pending_id', 'two_factor.attempts', 'ketentuan.pending']);
 
             LogAktivitas::catat(
                 '2fa_terkunci',

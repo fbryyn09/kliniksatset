@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\PenggunaResource;
 use App\Models\LogAktivitas;
 use App\Models\LoginAttempt;
+use App\Models\PersetujuanKetentuan;
 use App\Models\User;
 use App\Services\LoginGuard;
 use App\Services\TwoFactorService;
@@ -14,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -32,6 +34,8 @@ class AuthController extends Controller
             'kode_2fa' => ['nullable', 'string', 'max:20'],
             'recovery_code' => ['nullable', 'string', 'max:50'],
             'nama_perangkat' => ['nullable', 'string', 'max:100'],
+            'setuju_tos' => ['nullable', 'boolean'],
+            'versi_ketentuan' => ['nullable', 'string', 'max:20'],
         ]);
 
         $email = strtolower(trim($validated['email']));
@@ -79,6 +83,10 @@ class AuthController extends Controller
             $pesan = $guard->pesanGagal($pengguna);
 
             return ApiResponse::gagal($pesan, ['email' => [$pesan]], 422);
+        }
+
+        if ($responsKetentuan = $this->periksaPersetujuanApi($request, $validated, $pengguna)) {
+            return $responsKetentuan;
         }
 
         if ($pengguna->hasTwoFactorEnabled()) {
@@ -138,6 +146,8 @@ class AuthController extends Controller
         $kedaluwarsa = now()->addDays(7);
 
         $token = $pengguna->createToken($namaPerangkat, ['*'], $kedaluwarsa);
+
+        $this->catatPersetujuanApi($request, $pengguna, $validated);
 
         LogAktivitas::catat(
             'login',
@@ -431,5 +441,87 @@ class AuthController extends Controller
         );
 
         return ApiResponse::sukses(null, 'Autentikasi dua faktor dinonaktifkan.');
+    }
+
+    /**
+     * Mencatat persetujuan ketentuan untuk pengguna yang sudah memiliki token.
+     */
+    public function terimaKetentuan(Request $request): JsonResponse
+    {
+        $versi = (string) config('ketentuan.versi');
+
+        $request->validate([
+            'setuju_tos' => ['required', 'accepted'],
+            'versi_ketentuan' => ['required', 'string', Rule::in([$versi])],
+        ], [
+            'setuju_tos.accepted' => 'Anda harus menyetujui Syarat & Ketentuan.',
+            'versi_ketentuan.in' => 'Versi Syarat & Ketentuan tidak berlaku.',
+        ]);
+
+        $pengguna = $request->user();
+
+        PersetujuanKetentuan::catat('login_api', $versi, $request, $pengguna->id);
+
+        LogAktivitas::catat(
+            'ketentuan_diterima',
+            'Pengguna '.$pengguna->email.' menyetujui ketentuan v'.$versi.' melalui API.',
+            'berhasil',
+            $pengguna
+        );
+
+        return ApiResponse::sukses([
+            'versi' => $versi,
+            'diterima_pada' => now()->toIso8601String(),
+        ], 'Persetujuan ketentuan berhasil dicatat.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function periksaPersetujuanApi(Request $request, array $validated, User $pengguna): ?JsonResponse
+    {
+        if (! config('ketentuan.wajib.login_api')) {
+            return null;
+        }
+
+        $versi = (string) config('ketentuan.versi');
+        $setuju = filter_var($validated['setuju_tos'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $versiDikirim = (string) ($validated['versi_ketentuan'] ?? '');
+
+        if (! $setuju || $versiDikirim !== $versi) {
+            return ApiResponse::gagal(
+                'Anda harus menyetujui Syarat & Ketentuan yang berlaku sebelum login.',
+                ['setuju_tos' => ['Persetujuan Syarat & Ketentuan wajib diberikan.']],
+                422,
+                [
+                    'terms_required' => true,
+                    'versi' => $versi,
+                    'url' => route('ketentuan.show'),
+                ]
+            );
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function catatPersetujuanApi(Request $request, User $pengguna, array $validated): void
+    {
+        if (! config('ketentuan.wajib.login_api')) {
+            return;
+        }
+
+        $versi = (string) ($validated['versi_ketentuan'] ?? config('ketentuan.versi'));
+
+        PersetujuanKetentuan::catat('login_api', $versi, $request, $pengguna->id);
+
+        LogAktivitas::catat(
+            'ketentuan_diterima',
+            'Pengguna '.$pengguna->email.' menyetujui ketentuan v'.$versi.' saat login API.',
+            'berhasil',
+            $pengguna
+        );
     }
 }

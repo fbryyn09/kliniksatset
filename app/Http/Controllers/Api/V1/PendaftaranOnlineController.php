@@ -73,7 +73,7 @@ class PendaftaranOnlineController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
+        $aturan = [
             'nik' => ['required', 'digits:16'],
             'nama_pasien' => ['required', 'string', 'max:255'],
             'tanggal_lahir' => ['required', 'date', 'before_or_equal:today'],
@@ -83,9 +83,30 @@ class PendaftaranOnlineController extends Controller
             'dokter_id' => ['required', 'integer', 'exists:dokter,id'],
             'tanggal_kunjungan' => ['required', 'date', 'after_or_equal:today'],
             'keluhan_awal' => ['nullable', 'string', 'max:1000'],
+        ];
+
+        if (config('ketentuan.wajib.pendaftaran')) {
+            $aturan['setuju_ketentuan'] = ['accepted'];
+            $aturan['versi_ketentuan'] = ['required', 'string', 'in:'.config('ketentuan.versi')];
+        }
+
+        $validated = $request->validate($aturan, [
+            'setuju_ketentuan.accepted' => 'Anda harus menyetujui Syarat & Ketentuan pendaftaran.',
+            'versi_ketentuan.in' => 'Versi Syarat & Ketentuan tidak berlaku.',
         ]);
 
-        $pendaftaran = $this->pendaftaranService->simpan($validated);
+        $data = collect($validated)->except(['setuju_ketentuan', 'versi_ketentuan'])->all();
+
+        $bukti = null;
+        if (config('ketentuan.wajib.pendaftaran')) {
+            $bukti = [
+                'versi' => (string) config('ketentuan.versi'),
+                'alamat_ip' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 512),
+            ];
+        }
+
+        $pendaftaran = $this->pendaftaranService->simpan($data, $bukti);
 
         LogAktivitas::catat(
             'pendaftaran_online_dibuat',

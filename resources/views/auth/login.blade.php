@@ -73,6 +73,13 @@
             <h1>Selamat datang</h1>
             <p class="text-muted mb-4">Silakan masuk menggunakan akun petugas klinik.</p>
 
+            @if (session('status'))
+                <div class="alert alert-success">
+                    <i class="bi bi-check-circle me-2"></i>
+                    {{ session('status') }}
+                </div>
+            @endif
+
             @if ($errors->any())
                 <div class="alert alert-danger">
                     <i class="bi bi-exclamation-circle me-2"></i>
@@ -89,11 +96,16 @@
                         placeholder="nama@klinik.com" value="{{ old('email') }}" required autofocus>
                 </div>
 
-                <div class="mb-4">
-                    <label for="password" class="form-label">Password</label>
-                    <input type="password" name="password" id="password" class="form-control"
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label for="password" class="form-label mb-0">Password</label>
+                        <a href="{{ route('password.request') }}" class="small">Lupa kata sandi?</a>
+                    </div>
+                    <input type="password" name="password" id="password" class="form-control mt-1"
                         placeholder="Masukkan password" required>
                 </div>
+
+                @include('ketentuan._checkbox')
 
                 <button type="submit" class="btn btn-primary w-100 py-2">
                     <i class="bi bi-box-arrow-in-right me-1"></i> Masuk

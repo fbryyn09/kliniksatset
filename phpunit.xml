@@ -30,6 +30,9 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SECURITY_2FA_ENFORCED_ROLES" value=""/>
+        <env name="KETENTUAN_WAJIB_LOGIN_WEB" value="false"/>
+        <env name="KETENTUAN_WAJIB_LOGIN_API" value="false"/>
+        <env name="KETENTUAN_WAJIB_PENDAFTARAN" value="false"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

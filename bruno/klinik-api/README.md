@@ -95,6 +95,7 @@ menjalankan semua request di folder tersebut secara berurutan.
 | `superadmin_email`, `superadmin_password` | Akun super admin untuk pengelolaan penuh. |
 | `dokter_email`, `dokter_password` | Akun dokter untuk endpoint pemeriksaan. |
 | `petugas_email`, `petugas_password` | Akun petugas untuk farmasi dan tagihan. |
+| `ketentuan_versi` | Versi dokumen Syarat & Ketentuan yang berlaku (`KETENTUAN_VERSI`). |
 | `tanggal_kunjungan` | Tanggal pendaftaran/kunjungan (format `YYYY-MM-DD`). Bawaan: Senin berikutnya agar jadwal demo tersedia. |
 | `tanggal_laporan` | Periode laporan (format `YYYY-MM-DD`). |
 | `pasien_id`, `dokter_id`, `jadwal_id`, `kunjungan_id`, `resep_id`, `obat_id`, `tagihan_id`, `pendaftaran_id`, `pengguna_id`, `token_id` | Id acuan request detail/aksi. |
@@ -112,8 +113,14 @@ yang tersedia di database Anda.
 | Petugas Klinik | `petugas@klinik.com` | `PetugasKlinik123!` |
 
 Akun dengan peran yang diwajibkan 2FA (`SECURITY_2FA_ENFORCED_ROLES`) harus
-mengirim `kode_2fa` atau `recovery_code` saat login. Field tambahan dapat
-ditulis pada body request Login.
+mengirim `kode_2fa` atau `recovery_code` saat login. Saat persetujuan ketentuan
+diwajibkan (`KETENTUAN_WAJIB_LOGIN_API=true`), request Login juga harus mengirim
+`setuju_tos: true` dan `versi_ketentuan` yang sesuai; jika belum disetujui,
+respons `422` dapat berisi `data.terms_required=true`. Endpoint
+`POST /auth/ketentuan/terima` (Bearer token) dapat dipakai untuk mencatat
+persetujuan versi berjalan. Pendaftaran online publik (`POST /pendaftaran-online`)
+juga wajib menyertakan `setuju_ketentuan: true` dan `versi_ketentuan` saat
+`KETENTUAN_WAJIB_PENDAFTARAN=true`.
 
 ## Struktur folder
 

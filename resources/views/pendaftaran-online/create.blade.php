@@ -219,6 +219,10 @@
 
                     </div>
 
+                    <div class="mt-4">
+                        @include('ketentuan._checkbox')
+                    </div>
+
                     <div class="public-form-actions">
                         <a href="{{ route('pendaftaran-online.status') }}" class="btn btn-outline-secondary">
                             <i class="bi bi-search me-1"></i> Cek Status

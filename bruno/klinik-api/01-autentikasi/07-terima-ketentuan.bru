@@ -1,0 +1,28 @@
+meta {
+  name: Terima Ketentuan
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/auth/ketentuan/terima
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "setuju_tos": true,
+    "versi_ketentuan": "{{ketentuan_versi}}"
+  }
+}
+
+tests {
+  test("Status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

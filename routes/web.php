@@ -1,12 +1,15 @@
 <?php
 
+use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispensingController;
 use App\Http\Controllers\DokterController;
 use App\Http\Controllers\JadwalDokterController;
 use App\Http\Controllers\KeamananController;
+use App\Http\Controllers\KetentuanController;
 use App\Http\Controllers\KunjunganController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogAktivitasController;
@@ -38,6 +41,26 @@ Route::post('/login', [LoginController::class, 'login'])
     ->middleware('throttle:login');
 
 // ==================================================
+// LUPA & RESET KATA SANDI
+// ==================================================
+
+Route::middleware('guest')->group(function () {
+    Route::get('/lupa-kata-sandi', [ForgotPasswordController::class, 'showLinkRequestForm'])
+        ->name('password.request');
+
+    Route::post('/lupa-kata-sandi', [ForgotPasswordController::class, 'sendResetLinkEmail'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+
+    Route::get('/reset-kata-sandi/{token}', [ResetPasswordController::class, 'showResetForm'])
+        ->name('password.reset');
+
+    Route::post('/reset-kata-sandi', [ResetPasswordController::class, 'reset'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
+});
+
+// ==================================================
 // AUTENTIKASI DUA FAKTOR
 // ==================================================
 
@@ -47,6 +70,13 @@ Route::get('/dua-faktor', [TwoFactorChallengeController::class, 'create'])
 Route::post('/dua-faktor', [TwoFactorChallengeController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('two-factor.verify');
+
+// ==================================================
+// SYARAT & KETENTUAN (PUBLIK)
+// ==================================================
+
+Route::get('/ketentuan', [KetentuanController::class, 'show'])
+    ->name('ketentuan.show');
 
 // ==================================================
 // PENDAFTARAN ONLINE (PUBLIK)
