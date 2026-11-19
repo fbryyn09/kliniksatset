@@ -101,8 +101,14 @@
                         <label for="password" class="form-label mb-0">Password</label>
                         <a href="{{ route('password.request') }}" class="small">Lupa kata sandi?</a>
                     </div>
-                    <input type="password" name="password" id="password" class="form-control mt-1"
-                        placeholder="Masukkan password" required>
+                    <div class="input-group mt-1">
+                        <input type="password" name="password" id="password" class="form-control"
+                            placeholder="Masukkan password" required>
+                        <button class="btn btn-outline-secondary toggle-password" type="button"
+                            data-target="password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 @include('ketentuan._checkbox')
@@ -129,6 +135,31 @@
         </div>
 
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.toggle-password').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    const target = document.getElementById(button.dataset.target);
+
+                    if (!target) {
+                        return;
+                    }
+
+                    const tampil = target.type === 'password';
+                    target.type = tampil ? 'text' : 'password';
+                    button.setAttribute('aria-pressed', tampil ? 'true' : 'false');
+                    button.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
+
+                    const icon = button.querySelector('i');
+                    if (icon) {
+                        icon.classList.toggle('bi-eye', !tampil);
+                        icon.classList.toggle('bi-eye-slash', tampil);
+                    }
+                });
+            });
+        });
+    </script>
 
 </body>
 

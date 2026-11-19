@@ -75,14 +75,27 @@
 
                 <div class="mb-3">
                     <label for="password" class="form-label">Kata sandi baru</label>
-                    <input type="password" name="password" id="password" class="form-control"
-                        placeholder="Masukkan kata sandi baru" required>
+                    <div class="input-group">
+                        <input type="password" name="password" id="password" class="form-control"
+                            placeholder="Masukkan kata sandi baru" required>
+                        <button class="btn btn-outline-secondary toggle-password" type="button"
+                            data-target="password" aria-label="Tampilkan kata sandi" aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="mb-4">
                     <label for="password_confirmation" class="form-label">Konfirmasi kata sandi baru</label>
-                    <input type="password" name="password_confirmation" id="password_confirmation"
-                        class="form-control" placeholder="Ulangi kata sandi baru" required>
+                    <div class="input-group">
+                        <input type="password" name="password_confirmation" id="password_confirmation"
+                            class="form-control" placeholder="Ulangi kata sandi baru" required>
+                        <button class="btn btn-outline-secondary toggle-password" type="button"
+                            data-target="password_confirmation" aria-label="Tampilkan konfirmasi kata sandi"
+                            aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 py-2">
@@ -102,6 +115,30 @@
 
         </div>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.toggle-password').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    const target = document.getElementById(button.dataset.target);
+
+                    if (!target) {
+                        return;
+                    }
+
+                    const tampil = target.type === 'password';
+                    target.type = tampil ? 'text' : 'password';
+                    button.setAttribute('aria-pressed', tampil ? 'true' : 'false');
+
+                    const icon = button.querySelector('i');
+                    if (icon) {
+                        icon.classList.toggle('bi-eye', !tampil);
+                        icon.classList.toggle('bi-eye-slash', tampil);
+                    }
+                });
+            });
+        });
+    </script>
 
 </body>
 
