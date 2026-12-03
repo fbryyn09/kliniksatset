@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ResetPasswordController;
@@ -67,9 +68,38 @@ Route::middleware('guest')->group(function () {
 Route::get('/dua-faktor', [TwoFactorChallengeController::class, 'create'])
     ->name('two-factor.challenge');
 
-Route::post('/dua-faktor', [TwoFactorChallengeController::class, 'store'])
-    ->middleware('throttle:10,1')
+Route::post('/dua-faktor', [LoginController::class, 'verifikasiOtpEmail'])
+    ->middleware('throttle:otp-verification')
     ->name('two-factor.verify');
+
+Route::get('/dua-faktor/konfirmasi-email', [LoginController::class, 'konfirmasiEmail'])
+    ->middleware('throttle:session-confirmation')
+    ->name('two-factor.konfirmasi-email');
+
+Route::get('/dua-faktor/konfirmasi-sesi/{token}', [LoginController::class, 'konfirmasiSesi'])
+    ->name('two-factor.konfirmasi-sesi');
+
+Route::post('/dua-faktor/proses-konfirmasi-sesi', [LoginController::class, 'prosesKonfirmasiSesi'])
+    ->middleware('throttle:session-confirmation')
+    ->name('two-factor.proses-konfirmasi-sesi');
+
+Route::get('/dua-faktor/otp', [LoginController::class, 'otpEmail'])
+    ->name('two-factor.otp');
+
+Route::post('/dua-faktor/kirim-ulang-otp', [LoginController::class, 'kirimUlangOtp'])
+    ->middleware('throttle:otp-resend')
+    ->name('two-factor.kirim-ulang-otp');
+
+Route::post('/dua-faktor/verifikasi-otp', [LoginController::class, 'verifikasiOtpEmail'])
+    ->middleware('throttle:otp-verification')
+    ->name('two-factor.verifikasi-otp');
+
+Route::get('/password/wajib-diubah/{token}', [ForcePasswordChangeController::class, 'show'])
+    ->name('password.wajib-diubah');
+
+Route::post('/password/wajib-diubah/{token}', [ForcePasswordChangeController::class, 'update'])
+    ->middleware('throttle:password-change')
+    ->name('password.wajib-diubah.update');
 
 // ==================================================
 // SYARAT & KETENTUAN (PUBLIK)
@@ -115,6 +145,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/keamanan/dua-faktor', [KeamananController::class, 'mulaiDuaFaktor'])
         ->name('keamanan.dua-faktor.mulai');
 
+    Route::post('/keamanan/dua-faktor/kirim-otp', [KeamananController::class, 'kirimOtpNonaktif'])
+        ->name('keamanan.dua-faktor.kirim-otp');
+
     Route::get('/keamanan/dua-faktor/konfirmasi', [KeamananController::class, 'formKonfirmasiDuaFaktor'])
         ->name('keamanan.dua-faktor.konfirmasi');
 
@@ -147,6 +180,12 @@ Route::middleware(['auth', 'role:admin,super_admin'])
         Route::get('/', [PenggunaController::class, 'index'])
             ->name('index');
 
+        Route::get('/tambah', [PenggunaController::class, 'create'])
+            ->name('create');
+
+        Route::post('/', [PenggunaController::class, 'store'])
+            ->name('store');
+
         Route::patch('/{pengguna}/buka-blokir', [PenggunaController::class, 'bukaBlokir'])
             ->name('buka-blokir');
 
@@ -158,6 +197,9 @@ Route::middleware(['auth', 'role:admin,super_admin'])
 
         Route::post('/{pengguna}/reset-2fa', [PenggunaController::class, 'resetDuaFaktor'])
             ->name('reset-2fa');
+
+        Route::patch('/{pengguna}/peran', [PenggunaController::class, 'gantiRole'])
+            ->name('peran');
     });
 
 // ==================================================

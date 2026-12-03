@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EmailOtp;
 use App\Models\LogAktivitas;
 use App\Services\TwoFactorService;
 use Illuminate\Http\JsonResponse;
@@ -63,22 +64,50 @@ class KeamananController extends Controller
             ->with('success', 'Password berhasil diperbarui.');
     }
 
+    /**
+     * Memulai aktivasi 2FA: kirim OTP ke email untuk konfirmasi bahwa email bisa diakses.
+     */
     public function mulaiDuaFaktor(Request $request, TwoFactorService $twoFactor): RedirectResponse
     {
         if ($request->user()->hasTwoFactorEnabled()) {
             return back()->with('error', 'Autentikasi dua faktor sudah aktif.');
         }
 
-        $request->session()->put('two_factor.setup_secret', $twoFactor->buatSecret());
+        if (! $twoFactor->cekRateLimitEmail($request->user()->email)) {
+            return back()->with('error', 'Terlalu banyak permintaan OTP. Silakan coba lagi beberapa saat.');
+        }
+
+        if (! $twoFactor->cekRateLimitIp($request->ip())) {
+            return back()->with('error', 'Terlalu banyak permintaan OTP dari IP ini. Silakan coba lagi nanti.');
+        }
+
+        $twoFactor->buatEmailOtp(
+            $request->user()->email,
+            $request->user()->id,
+            $request->ip(),
+            EmailOtp::PURPOSE_2FA_ACTIVATION
+        );
+
+        $request->session()->put('two_factor.setup_email', $request->user()->email);
+
+        LogAktivitas::catat(
+            '2fa_aktivasi_otp_dikirim',
+            'Kode OTP aktivasi 2FA dikirim ke '.$request->user()->email.'.',
+            'berhasil',
+            $request->user()
+        );
 
         return redirect()->route('keamanan.dua-faktor.konfirmasi');
     }
 
-    public function formKonfirmasiDuaFaktor(Request $request, TwoFactorService $twoFactor): View|RedirectResponse
+    /**
+     * Tampilkan form input kode OTP email untuk aktivasi 2FA.
+     */
+    public function formKonfirmasiDuaFaktor(Request $request): View|RedirectResponse
     {
-        $secret = $request->session()->get('two_factor.setup_secret');
+        $email = $request->session()->get('two_factor.setup_email');
 
-        if (! $secret) {
+        if (! $email) {
             return redirect()
                 ->route('keamanan.index')
                 ->with('error', 'Mulai aktivasi 2FA terlebih dahulu.');
@@ -87,50 +116,100 @@ class KeamananController extends Controller
         $pengguna = $request->user();
 
         return view('keamanan.dua-faktor', [
-            'secret' => $secret,
-            'qrCode' => $twoFactor->qrCodeDataUri($secret, $pengguna->email),
-            'otpauth' => $twoFactor->otpauthUrl($secret, $pengguna->email),
+            'email' => $email,
         ]);
     }
 
+    /**
+     * Verifikasi kode OTP email dan aktifkan 2FA dengan recovery codes.
+     */
     public function simpanDuaFaktor(Request $request, TwoFactorService $twoFactor): RedirectResponse
     {
         $validated = $request->validate([
-            'code' => ['required', 'string'],
+            'code' => ['required', 'string', 'max:6'],
         ], [
-            'code.required' => 'Masukkan kode 6 digit dari aplikasi authenticator.',
+            'code.required' => 'Masukkan kode OTP 6 digit yang dikirim ke email Anda.',
+            'code.max' => 'Kode OTP harus 6 digit.',
         ]);
 
-        $secret = $request->session()->get('two_factor.setup_secret');
+        $email = $request->session()->get('two_factor.setup_email');
 
-        if (! $secret) {
+        if (! $email) {
             return redirect()
                 ->route('keamanan.index')
                 ->with('error', 'Sesi aktivasi 2FA sudah berakhir. Silakan mulai ulang.');
         }
 
-        if (! $twoFactor->verifikasiKode($secret, $validated['code'])) {
+        if (! $twoFactor->verifikasiEmailOtp($email, $validated['code'], EmailOtp::PURPOSE_2FA_ACTIVATION)) {
             return back()->withErrors([
-                'code' => 'Kode verifikasi tidak cocok. Pastikan waktu perangkat Anda benar.',
+                'code' => 'Kode OTP salah atau sudah kedaluwarsa. Silakan coba lagi.',
             ]);
         }
 
         $kodePemulihan = $twoFactor->buatKodePemulihan();
 
-        $twoFactor->aktifkan($request->user(), $secret, $kodePemulihan);
+        // Aktifkan 2FA tanpa secret TOTP (hanya email OTP + recovery codes)
+        $request->user()->forceFill([
+            'two_factor_confirmed_at' => now(),
+            'two_factor_recovery_codes' => $twoFactor->hashKodePemulihan($kodePemulihan),
+        ])->save();
 
-        $request->session()->forget('two_factor.setup_secret');
+        $request->session()->forget('two_factor.setup_email');
 
         LogAktivitas::catat(
             '2fa_diaktifkan',
-            'Pengguna '.$request->user()->email.' mengaktifkan autentikasi dua faktor.',
-            'berhasil'
+            'Pengguna '.$request->user()->email.' mengaktifkan autentikasi dua faktor via email OTP.',
+            'berhasil',
+            $request->user()
         );
 
         return redirect()
             ->route('keamanan.index')
             ->with('success', 'Autentikasi dua faktor berhasil diaktifkan.')
             ->with('recovery_codes', $kodePemulihan);
+    }
+
+    /**
+     * Kirim OTP email untuk konfirmasi nonaktivasi 2FA.
+     */
+    public function kirimOtpNonaktif(Request $request, TwoFactorService $twoFactor): RedirectResponse
+    {
+        $pengguna = $request->user();
+
+        if (! $pengguna->hasTwoFactorEnabled()) {
+            return back()->with('error', 'Autentikasi dua faktor belum aktif.');
+        }
+
+        if ($pengguna->requiresTwoFactor()) {
+            return back()->with(
+                'error',
+                'Peran akun Anda wajib menggunakan 2FA sehingga tidak dapat dinonaktifkan.'
+            );
+        }
+
+        if (! $twoFactor->cekRateLimitEmail($pengguna->email)) {
+            return back()->with('error', 'Terlalu banyak permintaan OTP. Silakan coba lagi beberapa saat.');
+        }
+
+        if (! $twoFactor->cekRateLimitIp($request->ip())) {
+            return back()->with('error', 'Terlalu banyak permintaan OTP dari IP ini. Silakan coba lagi nanti.');
+        }
+
+        $twoFactor->buatEmailOtp(
+            $pengguna->email,
+            $pengguna->id,
+            $request->ip(),
+            EmailOtp::PURPOSE_2FA_DISABLE
+        );
+
+        LogAktivitas::catat(
+            '2fa_nonaktif_otp_dikirim',
+            'Kode OTP nonaktivasi 2FA dikirim ke '.$pengguna->email.'.',
+            'berhasil',
+            $pengguna
+        );
+
+        return back()->with('success', 'Kode OTP telah dikirim ke email Anda. Masukkan kode untuk menonaktifkan 2FA.');
     }
 
     public function nonaktifkanDuaFaktor(
@@ -148,14 +227,14 @@ class KeamananController extends Controller
 
         $request->validate([
             'password' => ['required', 'current_password'],
-            'code' => ['required', 'string'],
+            'code' => ['required', 'string', 'max:6'],
         ], [
-            'code.required' => 'Masukkan kode 6 digit dari aplikasi authenticator.',
+            'code.required' => 'Masukkan kode OTP 6 digit dari email Anda.',
         ]);
 
-        if (! $twoFactor->verifikasiKode((string) $pengguna->two_factor_secret, $request->code)) {
+        if (! $twoFactor->verifikasiEmailOtp((string) $pengguna->email, $request->code, EmailOtp::PURPOSE_2FA_DISABLE)) {
             return back()->withErrors([
-                'code' => 'Kode 2FA tidak valid. Autentikasi dua faktor tidak dinonaktifkan.',
+                'code' => 'Kode OTP tidak valid. Autentikasi dua faktor tidak dinonaktifkan.',
             ]);
         }
 

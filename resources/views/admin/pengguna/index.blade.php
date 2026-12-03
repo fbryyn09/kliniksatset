@@ -114,10 +114,18 @@
 
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white py-3">
-            <h6 class="fw-bold mb-1">Daftar Pengguna</h6>
-            <small class="text-muted">
-                Akun yang diblokir karena brute force dapat diaktifkan kembali di sini.
-            </small>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h6 class="fw-bold mb-1">Daftar Pengguna</h6>
+                    <small class="text-muted">
+                        Akun yang diblokir karena brute force dapat diaktifkan kembali di sini.
+                    </small>
+                </div>
+
+                <a href="{{ route('pengguna.create') }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-person-plus me-1"></i> Tambah Pengguna
+                </a>
+            </div>
         </div>
 
         <div class="card-body p-0">
@@ -220,6 +228,29 @@
                                                     {{ $item->status_aktif ? 'Nonaktifkan' : 'Aktifkan' }}
                                                 </button>
                                             </form>
+
+                                            @if ($aktor->isSuperAdmin() && ! $diriSendiri)
+                                                <form action="{{ route('pengguna.peran', $item) }}" method="POST"
+                                                    class="d-flex gap-1">
+                                                    @csrf
+                                                    @method('PATCH')
+
+                                                    <select name="peran" class="form-select form-select-sm"
+                                                        style="min-width: 130px;" required>
+                                                        @foreach (\App\Enums\NamaPeran::cases() as $peran)
+                                                            <option value="{{ $peran->value }}"
+                                                                @selected($item->peran?->nama_peran === $peran->value)>
+                                                                {{ $peran->label() }}
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
+
+                                                    <button type="submit" class="btn btn-sm btn-outline-dark"
+                                                        onclick="return confirm('Ubah role akun ini?')">
+                                                        <i class="bi bi-person-gear"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
 
                                             <form action="{{ route('pengguna.reset-password', $item) }}" method="POST">
                                                 @csrf

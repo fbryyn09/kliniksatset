@@ -22,7 +22,7 @@ class EnsurePasswordIsCurrent
             return $next($request);
         }
 
-        if ($request->routeIs('keamanan.*', 'logout', 'two-factor.*')) {
+        if ($request->routeIs('keamanan.*', 'logout', 'two-factor.*', 'password.wajib-diubah.*')) {
             return $next($request);
         }
 

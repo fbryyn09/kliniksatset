@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\NamaPeran;
 use App\Models\Dokter;
 use App\Models\JadwalDokter;
 use App\Models\Kunjungan;
@@ -9,7 +10,9 @@ use App\Models\Obat;
 use App\Models\Pasien;
 use App\Models\Peran;
 use App\Models\User;
+use App\Models\UserSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -256,6 +259,79 @@ class ApiCrudTest extends TestCase
             'password_confirmation' => 'AdminKedua123!',
         ])->assertStatus(403)
             ->assertJsonPath('success', false);
+    }
+
+    public function test_super_admin_dapat_mengganti_role_pengguna_via_api(): void
+    {
+        Sanctum::actingAs(User::factory()->superAdmin()->create());
+        $petugas = User::factory()->petugas()->create();
+
+        Peran::firstOrCreate(['nama_peran' => NamaPeran::Dokter->value]);
+
+        $this->patchJson('/api/v1/pengguna/'.$petugas->id.'/peran', [
+            'peran' => NamaPeran::Dokter->value,
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.peran.nama_peran', NamaPeran::Dokter->value);
+
+        $this->assertTrue($petugas->refresh()->hasRole(NamaPeran::Dokter));
+    }
+
+    public function test_admin_tidak_dapat_mengganti_role_pengguna_via_api(): void
+    {
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $dokter = User::factory()->dokter()->create();
+
+        $this->patchJson('/api/v1/pengguna/'.$dokter->id.'/peran', [
+            'peran' => NamaPeran::Admin->value,
+        ])->assertStatus(403)
+            ->assertJsonPath('success', false);
+
+        $this->assertTrue($dokter->refresh()->hasRole(NamaPeran::Dokter));
+    }
+
+    public function test_reset_password_api_mencabut_token_dan_sesi_target(): void
+    {
+        Sanctum::actingAs(User::factory()->superAdmin()->create());
+
+        $petugas = User::factory()->petugas()->create();
+
+        $petugas->createToken('perangkat-api-lama');
+
+        UserSession::create([
+            'user_id' => $petugas->id,
+            'session_type' => 'api',
+            'session_reference' => 'sesi-api-target-lama',
+            'ip_address' => '10.20.30.40',
+            'user_agent' => 'perangkat-api-lama',
+            'device_info' => 'Desktop',
+            'is_confirmed' => true,
+            'confirmed_at' => now(),
+            'expires_at' => now()->addDay(),
+            'last_activity' => now(),
+        ]);
+
+        DB::table('sessions')->insert([
+            'id' => 'sesi-laravel-target-lama',
+            'user_id' => $petugas->id,
+            'ip_address' => '10.20.30.40',
+            'user_agent' => 'perangkat-api-lama',
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ]);
+
+        $this->postJson('/api/v1/pengguna/'.$petugas->id.'/reset-password')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.email', $petugas->email)
+            ->assertJsonStructure(['data' => ['password_sementara']]);
+
+        $petugas->refresh();
+
+        $this->assertTrue($petugas->must_change_password);
+        $this->assertSame(0, $petugas->tokens()->count());
+        $this->assertSame(0, UserSession::where('user_id', $petugas->id)->count());
+        $this->assertDatabaseMissing('sessions', ['id' => 'sesi-laravel-target-lama']);
     }
 
     public function test_data_tidak_ditemukan_mengembalikan_404_json(): void

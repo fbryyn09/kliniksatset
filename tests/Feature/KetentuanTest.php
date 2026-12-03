@@ -7,16 +7,17 @@ use App\Models\JadwalDokter;
 use App\Models\PendaftaranOnline;
 use App\Models\PersetujuanKetentuan;
 use App\Models\User;
+use App\Models\UserSession;
+use App\Services\TwoFactorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use PragmaRX\Google2FA\Google2FA;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class KetentuanTest extends TestCase
 {
     use RefreshDatabase;
-
-    private string $secret = 'JBSWY3DPEHPK3PXP';
 
     protected function setUp(): void
     {
@@ -93,22 +94,39 @@ class KetentuanTest extends TestCase
 
     public function test_login_web_dua_faktor_mencatat_persetujuan_setelah_verifikasi(): void
     {
-        $admin = User::factory()->admin()->duaFaktor($this->secret)->create();
+        Mail::fake();
+
+        $this->partialMock(TwoFactorService::class, function ($mock) {
+            $mock->shouldReceive('buatKodeOtp')->andReturn('123456');
+        });
+
+        $admin = User::factory()->admin()->duaFaktor()->create();
 
         $this->post('/login', [
             'email' => $admin->email,
             'password' => 'password',
             'setuju_ketentuan' => '1',
             'versi_ketentuan' => '2026-11-18',
-        ])->assertRedirect(route('two-factor.challenge'));
+        ])->assertRedirect(route('two-factor.otp'));
 
         $this->assertDatabaseMissing('persetujuan_ketentuan', [
             'pengguna_id' => $admin->id,
             'jenis' => 'login_web',
         ]);
 
-        $this->post(route('two-factor.verify'), [
-            'code' => (new Google2FA)->getCurrentOtp($this->secret),
+        $session = UserSession::query()
+            ->where('user_id', $admin->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->post(URL::temporarySignedRoute(
+            'two-factor.proses-konfirmasi-sesi',
+            $session->expires_at,
+            ['token' => $session->session_reference]
+        ), ['aksi' => 'ya'])->assertRedirect(route('two-factor.otp'));
+
+        $this->post(route('two-factor.verifikasi-otp'), [
+            'kode' => '123456',
         ])->assertRedirect('/dashboard');
 
         $this->assertAuthenticatedAs($admin);

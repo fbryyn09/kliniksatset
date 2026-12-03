@@ -99,7 +99,7 @@
                         <div>
                             <h5 class="fw-bold mb-1">Autentikasi Dua Faktor (2FA)</h5>
                             <p class="text-muted small mb-0">
-                                Lindungi akun dengan kode dari aplikasi authenticator.
+                                Lindungi akun dengan kode OTP yang dikirim ke email Anda.
                             </p>
                         </div>
                     </div>
@@ -119,6 +119,14 @@
                                 sehingga tidak dapat dinonaktifkan.
                             </p>
                         @else
+                            <form action="{{ route('keamanan.dua-faktor.kirim-otp') }}" method="POST" class="mb-3">
+                                @csrf
+
+                                <button type="submit" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-envelope me-1"></i> Kirim Kode OTP ke Email
+                                </button>
+                            </form>
+
                             <form action="{{ route('keamanan.dua-faktor.nonaktifkan') }}" method="POST">
                                 @csrf
                                 @method('DELETE')
@@ -129,7 +137,7 @@
                                 </div>
 
                                 <div class="mb-3">
-                                    <label class="form-label small">Kode 2FA saat ini</label>
+                                    <label class="form-label small">Kode OTP Email</label>
                                     <input type="text" name="code" class="form-control" inputmode="numeric"
                                         maxlength="6" placeholder="000000" required>
                                 </div>
@@ -152,7 +160,7 @@
                             @csrf
 
                             <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-qr-code me-1"></i> Aktifkan 2FA
+                                <i class="bi bi-envelope-check me-1"></i> Aktifkan 2FA via Email
                             </button>
                         </form>
                     @endif

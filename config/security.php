@@ -56,6 +56,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Email OTP
+    |--------------------------------------------------------------------------
+    |
+    | Kode OTP dikirim melalui email untuk konfirmasi login dan aktivasi 2FA.
+    | Kode dibatalkan setelah batas percobaan tercapai, lalu akun dikunci
+    | sementara selama lockout_minutes.
+    |
+    */
+
+    'email_otp' => [
+        'expires_minutes' => (int) env('SECURITY_EMAIL_OTP_EXPIRES_MINUTES', 5),
+        'max_attempts' => (int) env('SECURITY_EMAIL_OTP_MAX_ATTEMPTS', 5),
+        'lockout_minutes' => (int) env('SECURITY_EMAIL_OTP_LOCKOUT_MINUTES', 5),
+        'resend_cooldown_minutes' => (int) env('SECURITY_EMAIL_OTP_RESEND_COOLDOWN_MINUTES', 1),
+        'max_per_ip_per_hour' => (int) env('SECURITY_EMAIL_OTP_MAX_PER_IP_PER_HOUR', 10),
+        'confirmation_minutes' => (int) env('SECURITY_SESSION_CONFIRMATION_MINUTES', 10),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Password Policy
     |--------------------------------------------------------------------------
     */

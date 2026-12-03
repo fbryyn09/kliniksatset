@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnforceIdleTimeout;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
+use App\Http\Middleware\EnsurePasswordIsCurrentApi;
 use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\PeriksaPeran;
 use App\Http\Middleware\PreventBackHistory;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => PeriksaPeran::class,
+            'password.current' => EnsurePasswordIsCurrentApi::class,
         ]);
 
         $middleware->web(append: [

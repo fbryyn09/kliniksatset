@@ -90,7 +90,18 @@ QUEUE_CONNECTION=sync
 
 CACHE_STORE=database
 
-MAIL_MAILER=log
+# SMTP wajib untuk produksi agar OTP dan email konfirmasi benar-benar terkirim.
+# Jangan gunakan MAIL_MAILER=log di produksi.
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.penyedia-email.com
+MAIL_PORT=587
+MAIL_USERNAME=alamat@domain-anda.com
+MAIL_PASSWORD=password_smtp
+MAIL_FROM_ADDRESS="no-reply@domain-anda.com"
+MAIL_FROM_NAME="${APP_NAME}"
+
+# Email super admin awal harus email asli yang dapat menerima OTP.
+SUPERADMIN_EMAIL=email-asli-anda@gmail.com
 
 # Keamanan sistem (sesuaikan)
 SECURITY_IDLE_TIMEOUT=300
@@ -100,6 +111,10 @@ SECURITY_LOGIN_LOCKOUT_MINUTES=5
 SECURITY_LOGIN_IP_MAX_ATTEMPTS=30
 SECURITY_2FA_ENFORCED_ROLES=super_admin,admin
 SECURITY_PASSWORD_MIN_LENGTH=12
+SECURITY_EMAIL_OTP_EXPIRES_MINUTES=5
+SECURITY_EMAIL_OTP_MAX_ATTEMPTS=5
+SECURITY_EMAIL_OTP_LOCKOUT_MINUTES=5
+SECURITY_SESSION_CONFIRMATION_MINUTES=10
 
 # Syarat & Ketentuan
 KETENTUAN_VERSI=2026-11-18
@@ -213,11 +228,17 @@ QUEUE_CONNECTION=sync
 
 CACHE_STORE=database
 
-MAIL_MAILER=log
-MAIL_HOST=127.0.0.1
-MAIL_PORT=2525
-MAIL_USERNAME=null
-MAIL_PASSWORD=null
+# SMTP wajib untuk produksi agar OTP dan email konfirmasi benar-benar terkirim.
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.penyedia-email.com
+MAIL_PORT=587
+MAIL_USERNAME=alamat@domain-anda.com
+MAIL_PASSWORD=password_smtp
+MAIL_FROM_ADDRESS="no-reply@domain-anda.com"
+MAIL_FROM_NAME="${APP_NAME}"
+
+# Email super admin awal harus email asli yang dapat menerima OTP.
+SUPERADMIN_EMAIL=email-asli-anda@gmail.com
 
 SECURITY_IDLE_TIMEOUT=300
 SECURITY_IDLE_WARNING=60
@@ -226,6 +247,10 @@ SECURITY_LOGIN_LOCKOUT_MINUTES=5
 SECURITY_LOGIN_IP_MAX_ATTEMPTS=30
 SECURITY_2FA_ENFORCED_ROLES=super_admin,admin
 SECURITY_PASSWORD_MIN_LENGTH=12
+SECURITY_EMAIL_OTP_EXPIRES_MINUTES=5
+SECURITY_EMAIL_OTP_MAX_ATTEMPTS=5
+SECURITY_EMAIL_OTP_LOCKOUT_MINUTES=5
+SECURITY_SESSION_CONFIRMATION_MINUTES=10
 
 KETENTUAN_VERSI=2026-11-18
 KETENTUAN_WAJIB_LOGIN_WEB=true
@@ -339,6 +364,8 @@ Jika ada error `Whoops` atau halaman kosong, periksa:
 | Backup database rutin (manual via phpMyAdmin export) | ☐ |
 | Tidak menyimpan `.env` di folder `public/` | ☐ |
 | Folder `vendor/` tidak diakses langsung dari browser | ☐ |
+| `MAIL_MAILER=smtp` dan email OTP/konfirmasi sudah diuji ke inbox asli | ☐ |
+| `SUPERADMIN_EMAIL` memakai email asli yang dapat menerima OTP | ☐ |
 | Admin/superadmin minimal 2 akun (hindari lockout total) | ☐ |
 
 ---

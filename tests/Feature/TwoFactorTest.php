@@ -3,24 +3,37 @@
 namespace Tests\Feature;
 
 use App\Models\Dokter;
+use App\Models\EmailOtp;
 use App\Models\User;
+use App\Models\UserSession;
 use App\Services\TwoFactorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use PragmaRX\Google2FA\Google2FA;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class TwoFactorTest extends TestCase
 {
     use RefreshDatabase;
 
-    private string $secret = 'JBSWY3DPEHPK3PXP';
+    private string $kodeOtp = '123456';
 
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['security.two_factor.enforced_roles' => ['super_admin', 'admin']]);
+    }
+
+    private function siapkanOtp(): void
+    {
+        Mail::fake();
+
+        $this->partialMock(TwoFactorService::class, function ($mock) {
+            $mock->shouldReceive('buatKodeOtp')->andReturn($this->kodeOtp);
+        });
     }
 
     private function login(User $pengguna)
@@ -31,9 +44,46 @@ class TwoFactorTest extends TestCase
         ]);
     }
 
-    private function kodeSekarang(?string $secret = null): string
+    private function sesiPendingTerbaru(User $pengguna): UserSession
     {
-        return (new Google2FA)->getCurrentOtp($secret ?? $this->secret);
+        return UserSession::query()
+            ->where('user_id', $pengguna->id)
+            ->latest('id')
+            ->firstOrFail();
+    }
+
+    private function tautanKonfirmasi(UserSession $session): string
+    {
+        return URL::temporarySignedRoute(
+            'two-factor.konfirmasi-sesi',
+            $session->expires_at,
+            ['token' => $session->session_reference]
+        );
+    }
+
+    private function tautanProsesKonfirmasi(UserSession $session): string
+    {
+        return URL::temporarySignedRoute(
+            'two-factor.proses-konfirmasi-sesi',
+            $session->expires_at,
+            ['token' => $session->session_reference]
+        );
+    }
+
+    private function buatSesiAktifLain(User $pengguna): UserSession
+    {
+        return UserSession::create([
+            'user_id' => $pengguna->id,
+            'session_type' => 'web',
+            'session_reference' => 'sesi-lama-'.$pengguna->id,
+            'ip_address' => '10.10.10.10',
+            'user_agent' => 'perangkat-lama',
+            'device_info' => 'Desktop',
+            'is_confirmed' => true,
+            'confirmed_at' => now(),
+            'expires_at' => now()->addDay(),
+            'last_activity' => now(),
+        ]);
     }
 
     public function test_admin_is_forced_to_enroll_two_factor(): void
@@ -49,21 +99,19 @@ class TwoFactorTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
+        $this->siapkanOtp();
+
         $this->login($admin);
 
         $this->post(route('keamanan.dua-faktor.mulai'))
             ->assertRedirect(route('keamanan.dua-faktor.konfirmasi'));
 
-        $secret = $this->app['session.store']->get('two_factor.setup_secret');
-
-        $this->assertNotEmpty($secret);
-
         $this->get(route('keamanan.dua-faktor.konfirmasi'))
             ->assertOk()
-            ->assertSee($secret);
+            ->assertSee($admin->email);
 
         $this->post(route('keamanan.dua-faktor.simpan'), [
-            'code' => $this->kodeSekarang($secret),
+            'code' => $this->kodeOtp,
         ])
             ->assertRedirect(route('keamanan.index'))
             ->assertSessionHas('recovery_codes');
@@ -72,52 +120,341 @@ class TwoFactorTest extends TestCase
 
         $this->assertNotNull($admin->two_factor_confirmed_at);
         $this->assertTrue($admin->hasTwoFactorEnabled());
+        $this->assertNull($admin->two_factor_secret);
         $this->assertCount(8, $admin->two_factor_recovery_codes);
-
-        $tersimpan = DB::table('pengguna')->where('id', $admin->id)->value('two_factor_secret');
-
-        $this->assertNotSame($secret, $tersimpan);
     }
 
-    public function test_login_requires_two_factor_code_when_enabled(): void
+    public function test_login_meminta_konfirmasi_email_sebelum_mengirim_otp(): void
     {
-        $admin = User::factory()->admin()->duaFaktor($this->secret)->create();
+        $admin = User::factory()->admin()->duaFaktor()->create();
 
-        $this->login($admin)->assertRedirect(route('two-factor.challenge'));
+        $this->siapkanOtp();
+
+        $this->login($admin)->assertRedirect(route('two-factor.otp'));
 
         $this->assertGuest();
 
-        $this->get(route('two-factor.challenge'))->assertOk();
+        $session = $this->sesiPendingTerbaru($admin);
 
-        $this->post(route('two-factor.verify'), [
-            'code' => $this->kodeSekarang(),
+        $this->assertFalse($session->is_confirmed);
+        $this->assertDatabaseMissing('email_otps', [
+            'email' => $admin->email,
+            'purpose' => EmailOtp::PURPOSE_LOGIN,
+        ]);
+
+        $this->get(route('two-factor.otp'))
+            ->assertOk()
+            ->assertSee('Periksa Email Anda');
+
+        $this->post($this->tautanProsesKonfirmasi($session), [
+            'aksi' => 'ya',
+        ])->assertRedirect(route('two-factor.otp'));
+
+        $this->assertTrue($session->refresh()->is_confirmed);
+        $this->assertDatabaseHas('email_otps', [
+            'email' => $admin->email,
+            'purpose' => EmailOtp::PURPOSE_LOGIN,
+        ]);
+
+        $this->get(route('two-factor.otp'))
+            ->assertOk()
+            ->assertSee('Masukkan Kode OTP');
+
+        $this->post(route('two-factor.verifikasi-otp'), [
+            'kode' => $this->kodeOtp,
         ])->assertRedirect('/dashboard');
 
         $this->assertAuthenticatedAs($admin);
     }
 
+    public function test_tombol_ya_di_email_langsung_mengirim_otp(): void
+    {
+        $admin = User::factory()->admin()->duaFaktor()->create();
+
+        $this->siapkanOtp();
+
+        $this->login($admin);
+
+        $session = $this->sesiPendingTerbaru($admin);
+
+        $this->flushSession();
+
+        $this->assertDatabaseMissing('email_otps', [
+            'email' => $admin->email,
+            'purpose' => EmailOtp::PURPOSE_LOGIN,
+        ]);
+
+        $urlYa = URL::temporarySignedRoute(
+            'two-factor.konfirmasi-email',
+            $session->expires_at,
+            ['token' => $session->session_reference, 'aksi' => 'ya']
+        );
+
+        $this->get($urlYa)
+            ->assertOk()
+            ->assertSee('Kode OTP Sudah Dikirim')
+            ->assertDontSee('Memproses Konfirmasi');
+
+        $this->assertTrue($session->refresh()->is_confirmed);
+        $this->assertDatabaseHas('email_otps', [
+            'email' => $admin->email,
+            'purpose' => EmailOtp::PURPOSE_LOGIN,
+        ]);
+    }
+
+    public function test_tombol_bukan_saya_di_email_memakai_halaman_konfirmasi_aman(): void
+    {
+        $admin = User::factory()->admin()->duaFaktor()->create();
+
+        $this->siapkanOtp();
+
+        $this->login($admin);
+
+        $session = $this->sesiPendingTerbaru($admin);
+
+        $this->flushSession();
+
+        $urlBukanSaya = URL::temporarySignedRoute(
+            'two-factor.konfirmasi-email',
+            $session->expires_at,
+            ['token' => $session->session_reference, 'aksi' => 'bukan_saya']
+        );
+
+        $this->get($urlBukanSaya)
+            ->assertOk()
+            ->assertSee('Memproses Konfirmasi')
+            ->assertSee('value="bukan_saya"', false);
+
+        // Membuka tombol "Bukan saya" belum mengeksekusi penolakan.
+        $this->assertFalse($session->refresh()->isRejected());
+    }
+
+    public function test_konfirmasi_dari_browser_email_menampilkan_halaman_berhasil(): void
+    {
+        $admin = User::factory()->admin()->duaFaktor()->create();
+
+        $this->siapkanOtp();
+
+        $this->login($admin);
+
+        $session = $this->sesiPendingTerbaru($admin);
+
+        // Simulasikan tautan email dibuka di browser/perangkat lain.
+        $this->flushSession();
+
+        $this->post($this->tautanProsesKonfirmasi($session), [
+            'aksi' => 'ya',
+        ])->assertOk()
+            ->assertSee('Sesi Login Dikonfirmasi');
+    }
+
     public function test_optional_role_with_two_factor_enabled_is_still_challenged(): void
     {
-        $dokter = User::factory()->dokter()->duaFaktor($this->secret)->create();
+        $dokter = User::factory()->dokter()->duaFaktor()->create();
 
-        $this->login($dokter)->assertRedirect(route('two-factor.challenge'));
+        $this->siapkanOtp();
+
+        $this->login($dokter)->assertRedirect(route('two-factor.otp'));
 
         $this->assertGuest();
     }
 
-    public function test_five_wrong_two_factor_codes_cancel_pending_login(): void
+    public function test_otp_can_only_be_resent_after_cooldown(): void
     {
-        $admin = User::factory()->admin()->duaFaktor($this->secret)->create();
+        $admin = User::factory()->admin()->duaFaktor()->create();
+
+        $this->siapkanOtp();
 
         $this->login($admin);
 
-        for ($i = 1; $i <= 5; $i++) {
-            $this->post(route('two-factor.verify'), ['code' => '12345']);
+        $this->post($this->tautanProsesKonfirmasi($this->sesiPendingTerbaru($admin)), [
+            'aksi' => 'ya',
+        ])->assertRedirect(route('two-factor.otp'));
+
+        $this->from(route('two-factor.otp'))
+            ->post(route('two-factor.kirim-ulang-otp'))
+            ->assertRedirect(route('two-factor.otp'))
+            ->assertSessionHasErrors('email');
+
+        $this->travel(2)->minutes();
+
+        $this->from(route('two-factor.otp'))
+            ->post(route('two-factor.kirim-ulang-otp'))
+            ->assertRedirect(route('two-factor.otp'))
+            ->assertSessionHas('status');
+
+        $this->post(route('two-factor.verifikasi-otp'), [
+            'kode' => $this->kodeOtp,
+        ])->assertRedirect('/dashboard');
+    }
+
+    public function test_login_requires_session_confirmation_when_another_session_is_active(): void
+    {
+        $admin = User::factory()->admin()->duaFaktor()->create();
+        $this->buatSesiAktifLain($admin);
+
+        $this->siapkanOtp();
+
+        $this->login($admin)->assertRedirect(route('two-factor.otp'));
+
+        $session = $this->sesiPendingTerbaru($admin);
+
+        $this->get($this->tautanKonfirmasi($session))
+            ->assertOk()
+            ->assertSee('Apakah ini Anda?');
+
+        $this->post($this->tautanProsesKonfirmasi($session), [
+            'aksi' => 'ya',
+        ])->assertRedirect(route('two-factor.otp'));
+
+        $this->post(route('two-factor.verifikasi-otp'), [
+            'kode' => $this->kodeOtp,
+        ])->assertRedirect('/dashboard');
+
+        $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_rejecting_session_revokes_tokens_and_requires_password_change(): void
+    {
+        $admin = User::factory()->admin()->duaFaktor()->create();
+        $admin->createToken('perangkat-lama');
+
+        $this->buatSesiAktifLain($admin);
+
+        DB::table('sessions')->insert([
+            'id' => 'sesi-web-lama',
+            'user_id' => $admin->id,
+            'ip_address' => '10.10.10.10',
+            'user_agent' => 'perangkat-lama',
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ]);
+
+        $this->siapkanOtp();
+
+        $this->login($admin)->assertRedirect(route('two-factor.otp'));
+
+        $session = $this->sesiPendingTerbaru($admin);
+
+        $response = $this->post($this->tautanProsesKonfirmasi($session), [
+            'aksi' => 'bukan_saya',
+        ]);
+
+        $response->assertRedirect();
+
+        $urlGantiPassword = (string) $response->headers->get('Location');
+
+        $this->assertStringContainsString(
+            '/password/wajib-diubah/'.$session->session_reference,
+            $urlGantiPassword
+        );
+
+        $this->assertTrue($admin->refresh()->must_change_password);
+        $this->assertSame(0, $admin->tokens()->count());
+        $this->assertSame(1, UserSession::where('user_id', $admin->id)->count());
+        $this->assertDatabaseMissing('sessions', ['id' => 'sesi-web-lama']);
+
+        $this->get($urlGantiPassword)
+            ->assertOk()
+            ->assertSee('Ubah Password Anda');
+
+        $urlUpdatePassword = URL::temporarySignedRoute(
+            'password.wajib-diubah.update',
+            $session->expires_at,
+            ['token' => $session->session_reference]
+        );
+
+        $this->post($urlUpdatePassword, [
+            'password_lama' => 'password',
+            'password' => 'PasswordBaruKlinik123!',
+            'password_confirmation' => 'PasswordBaruKlinik123!',
+        ])->assertRedirect(route('login'));
+
+        $admin->refresh();
+
+        $this->assertFalse($admin->must_change_password);
+        $this->assertSame(0, UserSession::where('user_id', $admin->id)->count());
+    }
+
+    public function test_otp_aktivasi_2fa_tidak_dapat_dipakai_untuk_login(): void
+    {
+        $admin = User::factory()->admin()->duaFaktor()->create();
+
+        $this->siapkanOtp();
+
+        $this->login($admin);
+
+        $this->post($this->tautanProsesKonfirmasi($this->sesiPendingTerbaru($admin)), [
+            'aksi' => 'ya',
+        ])->assertRedirect(route('two-factor.otp'));
+
+        EmailOtp::create([
+            'email' => $admin->email,
+            'purpose' => EmailOtp::PURPOSE_2FA_ACTIVATION,
+            'user_id' => $admin->id,
+            'otp_hash' => Hash::make('999999'),
+            'expires_at' => now()->addMinutes(5),
+            'ip_address' => '127.0.0.1',
+        ]);
+
+        $this->post(route('two-factor.verifikasi-otp'), [
+            'kode' => '999999',
+        ])->assertSessionHasErrors('kode');
+
+        $this->assertGuest();
+    }
+
+    public function test_percobaan_otp_kumulatif_tidak_reset_setelah_kirim_ulang(): void
+    {
+        $admin = User::factory()->admin()->duaFaktor()->create();
+
+        $this->siapkanOtp();
+
+        $this->login($admin);
+
+        $session = $this->sesiPendingTerbaru($admin);
+
+        $this->post($this->tautanProsesKonfirmasi($session), [
+            'aksi' => 'ya',
+        ])->assertRedirect(route('two-factor.otp'));
+
+        $this->post(route('two-factor.verifikasi-otp'), ['kode' => '000000']);
+        $this->post(route('two-factor.verifikasi-otp'), ['kode' => '000001']);
+
+        $this->assertSame(2, $session->refresh()->otp_attempts);
+
+        $this->post(route('two-factor.kirim-ulang-otp'))->assertRedirect();
+
+        $this->assertSame(2, $session->refresh()->otp_attempts);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->post(route('two-factor.verifikasi-otp'), ['kode' => '000000']);
         }
 
         $this->assertGuest();
+        $this->assertNotNull($admin->refresh()->terkunci_sampai);
+    }
 
-        $this->get(route('two-factor.challenge'))->assertRedirect(route('login'));
+    public function test_five_wrong_otp_codes_cancel_pending_login(): void
+    {
+        $admin = User::factory()->admin()->duaFaktor()->create();
+
+        $this->siapkanOtp();
+
+        $this->login($admin);
+
+        $this->post($this->tautanProsesKonfirmasi($this->sesiPendingTerbaru($admin)), [
+            'aksi' => 'ya',
+        ])->assertRedirect(route('two-factor.otp'));
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->post(route('two-factor.verifikasi-otp'), ['kode' => '000000']);
+        }
+
+        $this->assertGuest();
+        $this->assertNotNull($admin->refresh()->terkunci_sampai);
+
+        $this->get(route('two-factor.otp'))->assertRedirect(route('login'));
     }
 
     public function test_recovery_code_can_be_used_once(): void
@@ -126,14 +463,19 @@ class TwoFactorTest extends TestCase
         $kode = $layanan->buatKodePemulihan();
 
         $admin = User::factory()->admin()->create([
-            'two_factor_secret' => $this->secret,
             'two_factor_confirmed_at' => now(),
             'two_factor_recovery_codes' => $layanan->hashKodePemulihan($kode),
         ]);
 
-        $this->login($admin);
+        Mail::fake();
 
-        $this->post(route('two-factor.verify'), [
+        $this->login($admin)->assertRedirect(route('two-factor.otp'));
+
+        $this->post($this->tautanProsesKonfirmasi($this->sesiPendingTerbaru($admin)), [
+            'aksi' => 'ya',
+        ])->assertRedirect(route('two-factor.otp'));
+
+        $this->post(route('two-factor.verifikasi-otp'), [
             'recovery_code' => $kode[0],
         ])->assertRedirect('/dashboard');
 
@@ -144,9 +486,13 @@ class TwoFactorTest extends TestCase
 
         $this->login($admin);
 
-        $this->post(route('two-factor.verify'), [
+        $this->post($this->tautanProsesKonfirmasi($this->sesiPendingTerbaru($admin)), [
+            'aksi' => 'ya',
+        ])->assertRedirect(route('two-factor.otp'));
+
+        $this->post(route('two-factor.verifikasi-otp'), [
             'recovery_code' => $kode[0],
-        ])->assertSessionHasErrors('code');
+        ])->assertSessionHasErrors('kode');
 
         $this->assertGuest();
     }
@@ -156,7 +502,7 @@ class TwoFactorTest extends TestCase
         config(['security.two_factor.enforced_roles' => []]);
 
         $superAdmin = User::factory()->superAdmin()->create();
-        $target = User::factory()->admin()->duaFaktor($this->secret)->create();
+        $target = User::factory()->admin()->duaFaktor()->create();
 
         $this->actingAs($superAdmin)
             ->post(route('pengguna.reset-2fa', $target))
@@ -180,14 +526,20 @@ class TwoFactorTest extends TestCase
         $this->get('/dokter/dashboard')->assertOk();
     }
 
-    public function test_optional_role_can_disable_two_factor_with_password_and_code(): void
+    public function test_optional_role_can_disable_two_factor_with_password_and_email_otp(): void
     {
-        $dokter = User::factory()->dokter()->duaFaktor($this->secret)->create();
+        $dokter = User::factory()->dokter()->duaFaktor()->create();
+
+        $this->siapkanOtp();
+
+        $this->actingAs($dokter)
+            ->post(route('keamanan.dua-faktor.kirim-otp'))
+            ->assertRedirect();
 
         $this->actingAs($dokter)
             ->delete(route('keamanan.dua-faktor.nonaktifkan'), [
                 'password' => 'password',
-                'code' => $this->kodeSekarang(),
+                'code' => $this->kodeOtp,
             ])
             ->assertRedirect();
 

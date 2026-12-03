@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Verifikasi Dua Faktor - Klinik Umum</title>
+    <title>Verifikasi OTP Email - Klinik Umum</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -27,22 +27,22 @@
                     </div>
                 </div>
 
-                <h2>Verifikasi dua faktor.</h2>
+                <h2>Verifikasi OTP email.</h2>
 
                 <p>
-                    Akun Anda dilindungi autentikasi dua faktor. Masukkan kode dari
-                    aplikasi authenticator untuk melanjutkan.
+                    Akun Anda dilindungi autentikasi dua faktor. Masukkan kode OTP
+                    yang dikirim ke email Anda untuk melanjutkan.
                 </p>
 
                 <div class="auth-features">
                     <div class="auth-feature">
                         <i class="bi bi-check2-circle"></i>
-                        <span>Kode berubah setiap 30 detik</span>
+                        <span>Kode berlaku selama 5 menit</span>
                     </div>
 
                     <div class="auth-feature">
                         <i class="bi bi-check2-circle"></i>
-                        <span>Gunakan kode pemulihan jika perangkat hilang</span>
+                        <span>Gunakan kode pemulihan jika email tidak tersedia</span>
                     </div>
 
                     <div class="auth-feature">
@@ -66,11 +66,11 @@
 
                 <div>
                     <div class="fw-bold">KLINIK UMUM</div>
-                    <div class="text-muted small">Verifikasi Dua Faktor</div>
+                    <div class="text-muted small">Verifikasi OTP Email</div>
                 </div>
             </div>
 
-            <h1>Verifikasi dua faktor</h1>
+            <h1>Verifikasi OTP Email</h1>
             <p class="text-muted mb-4">
                 Masuk sebagai <strong>{{ $email }}</strong>
             </p>
@@ -82,12 +82,12 @@
                 </div>
             @endif
 
-            <form action="{{ route('two-factor.verify') }}" method="POST">
+            <form action="{{ route('two-factor.verifikasi-otp') }}" method="POST">
                 @csrf
 
                 <div class="mb-3">
-                    <label for="code" class="form-label">Kode 6 digit</label>
-                    <input type="text" name="code" id="code"
+                    <label for="kode" class="form-label">Kode OTP 6 digit</label>
+                    <input type="text" name="kode" id="kode"
                         class="form-control form-control-lg text-center"
                         inputmode="numeric" autocomplete="one-time-code" maxlength="6"
                         placeholder="000000" autofocus>
@@ -103,7 +103,7 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 py-2">
-                    <i class="bi bi-shield-check me-1"></i> Verifikasi
+                    <i class="bi bi-shield-check me-1"></i> Verifikasi dan Masuk
                 </button>
             </form>
 

@@ -53,7 +53,7 @@
                 'pengguna.index' => ['Manajemen Pengguna', 'Kelola akun, blokir, password, dan 2FA'],
                 'keamanan.index' => ['Keamanan Akun', 'Kelola password dan autentikasi dua faktor'],
                 'keamanan.password' => ['Ganti Password', 'Perbarui kata sandi akun Anda'],
-                'keamanan.dua-faktor.konfirmasi' => ['Aktivasi 2FA', 'Pindai QR code dengan aplikasi authenticator'],
+                'keamanan.dua-faktor.konfirmasi' => ['Aktivasi 2FA', 'Masukkan kode OTP yang dikirim ke email Anda'],
             ];
 
             $halaman = $petaHalaman[$namaRoute] ?? ['Sistem Informasi Klinik', 'Manajemen pelayanan pasien'];

@@ -9,6 +9,7 @@ use App\Models\Dokter;
 use App\Models\LogAktivitas;
 use App\Models\Peran;
 use App\Models\User;
+use App\Models\UserSession;
 use App\Services\LoginGuard;
 use App\Services\TwoFactorService;
 use App\Support\ApiResponse;
@@ -290,6 +291,10 @@ class PenggunaController extends Controller
             'terkunci_sampai' => null,
         ])->save();
 
+        $pengguna->tokens()->delete();
+        UserSession::where('user_id', $pengguna->id)->delete();
+        DB::table('sessions')->where('user_id', $pengguna->id)->delete();
+
         LogAktivitas::catat(
             'password_direset',
             'Password akun '.$pengguna->email.' direset melalui API.',
@@ -333,6 +338,49 @@ class PenggunaController extends Controller
         return ApiResponse::sukses(
             (new PenggunaResource($pengguna->refresh()->load('peran')))->resolve($request),
             'Autentikasi dua faktor akun '.$pengguna->email.' berhasil direset.'
+        );
+    }
+
+    /**
+     * Mengganti role pengguna (hanya super admin).
+     */
+    public function gantiRole(Request $request, User $pengguna): JsonResponse
+    {
+        if (! $request->user()->isSuperAdmin()) {
+            return ApiResponse::gagal(
+                'Hanya super admin yang dapat mengganti role pengguna.',
+                [],
+                403
+            );
+        }
+
+        if ($request->user()->is($pengguna)) {
+            return ApiResponse::gagal(
+                'Anda tidak dapat mengubah role akun sendiri.',
+                [],
+                422
+            );
+        }
+
+        $validated = $request->validate([
+            'peran' => ['required', Rule::in(NamaPeran::nilai())],
+        ]);
+
+        $peran = Peran::where('nama_peran', $validated['peran'])->firstOrFail();
+
+        $pengguna->forceFill(['peran_id' => $peran->id])->save();
+
+        LogAktivitas::catat(
+            'pengguna_role_diganti',
+            'Mengganti role akun '.$pengguna->email.' menjadi '
+                .$validated['peran'].' melalui API oleh '.$request->user()->nama_pengguna.'.',
+            'berhasil',
+            $request->user()
+        );
+
+        return ApiResponse::sukses(
+            (new PenggunaResource($pengguna->refresh()->load('peran')))->resolve($request),
+            'Role akun '.$pengguna->email.' berhasil diubah.'
         );
     }
 

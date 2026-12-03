@@ -38,6 +38,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->middleware('throttle:login')
         ->name('auth.login');
 
+    // Konfirmasi sesi API lama dinonaktifkan: tautan konfirmasi dikirim via email.
+
+    Route::post('auth/verifikasi-otp', [AuthController::class, 'verifikasiOtpEmailApi'])
+        ->middleware('throttle:10,1')
+        ->name('auth.verifikasi-otp');
+
     Route::prefix('pendaftaran-online')
         ->name('pendaftaran-online.')
         ->middleware('throttle:30,1')
@@ -65,24 +71,27 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->group(function () {
             Route::get('me', [AuthController::class, 'me'])->name('me');
             Route::post('logout', [AuthController::class, 'logout'])->name('logout');
-            Route::post('logout-all', [AuthController::class, 'logoutSemua'])->name('logout-all');
-
-            Route::get('tokens', [AuthController::class, 'daftarToken'])->name('tokens.index');
-            Route::delete('tokens/{id}', [AuthController::class, 'cabutToken'])
-                ->whereNumber('id')
-                ->name('tokens.destroy');
-
             Route::put('password', [AuthController::class, 'gantiPassword'])->name('password');
-
             Route::post('ketentuan/terima', [AuthController::class, 'terimaKetentuan'])
                 ->name('ketentuan.terima');
 
-            Route::get('2fa', [AuthController::class, 'statusDuaFaktor'])->name('2fa.status');
-            Route::post('2fa/mulai', [AuthController::class, 'mulaiDuaFaktor'])->name('2fa.mulai');
-            Route::post('2fa/konfirmasi', [AuthController::class, 'konfirmasiDuaFaktor'])
-                ->name('2fa.konfirmasi');
-            Route::delete('2fa', [AuthController::class, 'nonaktifkanDuaFaktor'])
-                ->name('2fa.nonaktifkan');
+            Route::middleware('password.current')->group(function () {
+                Route::post('logout-all', [AuthController::class, 'logoutSemua'])->name('logout-all');
+
+                Route::get('tokens', [AuthController::class, 'daftarToken'])->name('tokens.index');
+                Route::delete('tokens/{id}', [AuthController::class, 'cabutToken'])
+                    ->whereNumber('id')
+                    ->name('tokens.destroy');
+
+                Route::get('2fa', [AuthController::class, 'statusDuaFaktor'])->name('2fa.status');
+                Route::post('2fa/mulai', [AuthController::class, 'mulaiDuaFaktor'])->name('2fa.mulai');
+                Route::post('2fa/konfirmasi', [AuthController::class, 'konfirmasiDuaFaktor'])
+                    ->name('2fa.konfirmasi');
+                Route::post('2fa/kirim-otp', [AuthController::class, 'kirimOtpNonaktifApi'])
+                    ->name('2fa.kirim-otp');
+                Route::delete('2fa', [AuthController::class, 'nonaktifkanDuaFaktor'])
+                    ->name('2fa.nonaktifkan');
+            });
         });
 
     // ==================================================
@@ -91,7 +100,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // "dokter/resep" tidak tertangkap oleh "dokter/{dokter}".
     // ==================================================
 
-    Route::middleware(['auth:sanctum', 'throttle:api', 'role:dokter'])
+    Route::middleware(['auth:sanctum', 'throttle:api', 'password.current', 'role:dokter'])
         ->group(function () {
             Route::get('dokter/dashboard', [DashboardController::class, 'dokter'])
                 ->name('dokter.dashboard');
@@ -121,7 +130,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // ADMIN & SUPER ADMIN
     // ==================================================
 
-    Route::middleware(['auth:sanctum', 'throttle:api', 'role:admin,super_admin'])
+    Route::middleware(['auth:sanctum', 'throttle:api', 'password.current', 'role:admin,super_admin'])
         ->group(function () {
             Route::get('dashboard', [DashboardController::class, 'admin'])->name('dashboard.admin');
 
@@ -181,13 +190,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->name('pengguna.reset-password');
             Route::post('pengguna/{pengguna}/reset-2fa', [PenggunaController::class, 'resetDuaFaktor'])
                 ->name('pengguna.reset-2fa');
+            Route::patch('pengguna/{pengguna}/peran', [PenggunaController::class, 'gantiRole'])
+                ->name('pengguna.peran');
         });
 
     // ==================================================
     // ADMIN, SUPER ADMIN, PETUGAS KLINIK
     // ==================================================
 
-    Route::middleware(['auth:sanctum', 'throttle:api', 'role:admin,super_admin,petugas_klinik'])
+    Route::middleware(['auth:sanctum', 'throttle:api', 'password.current', 'role:admin,super_admin,petugas_klinik'])
         ->group(function () {
             Route::get('dashboard/petugas', [DashboardController::class, 'petugas'])
                 ->name('dashboard.petugas');
