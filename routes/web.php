@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Route;
 // ==================================================
 
 Route::get('/', function () {
-    return redirect()->route('login');
+    return redirect()->route('pendaftaran-online.store');
 });
 
 // ==================================================
