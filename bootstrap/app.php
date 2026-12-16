@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnforceIdleTimeout;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\EnsurePasswordIsCurrentApi;
+use App\Http\Middleware\EnsureSingleActiveTabPerUrl;
 use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\PeriksaPeran;
 use App\Http\Middleware\PreventBackHistory;
@@ -38,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnforceIdleTimeout::class,
             EnsurePasswordIsCurrent::class,
             EnsureTwoFactorEnrolled::class,
+            EnsureSingleActiveTabPerUrl::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

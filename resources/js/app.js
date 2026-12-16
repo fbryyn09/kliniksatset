@@ -1,5 +1,6 @@
 import 'bootstrap';
 import './idle-logout';
+import './single-tab';
 
 /**
  * Jika halaman terautentikasi dipulihkan dari back-forward cache browser
