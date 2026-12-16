@@ -34,3 +34,4 @@ Thumbs.db
 
 # Konfigurasi lokal MCP
 /.mcp.json
+opencode.json
